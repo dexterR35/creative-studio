@@ -1,0 +1,15 @@
+import { useEffect,useRef,useState } from 'react';
+import { Group,Image as CanvasImage,Rect,Text } from 'react-konva';
+import Konva from 'konva';
+import { StudioDocument,StudioLayer } from './api';
+import { maskedImage } from './editor-tools';
+function Picture({item,onSelect,onTransform}:{item:StudioLayer;onSelect:()=>void;onTransform:(node:Konva.Node)=>void}){
+ const [image,setImage]=useState<HTMLImageElement|HTMLCanvasElement>();const node=useRef<Konva.Image>(null);
+ useEffect(()=>{let live=true;setImage(undefined);void maskedImage(item).then(im=>{if(live)setImage(im);}).catch(()=>{});return()=>{live=false;};},[item.asset_id,item.mask_id,item.mask_enabled,item.mask_feather]);
+ useEffect(()=>{if(!node.current||!image)return;node.current.clearCache();if(item.brightness||item.contrast||item.saturation||item.blur){node.current.cache({pixelRatio:1});node.current.filters([Konva.Filters.Brighten,Konva.Filters.Contrast,Konva.Filters.HSL,Konva.Filters.Blur]);}else node.current.filters([]);},[image,item.width,item.height,item.brightness,item.contrast,item.saturation,item.blur]);
+ return <CanvasImage ref={node} id={item.id} image={image} width={item.width} height={item.height} x={item.transform.x} y={item.transform.y} scaleX={item.transform.scale_x} scaleY={item.transform.scale_y} rotation={item.transform.rotation} opacity={item.opacity} visible={item.visible} globalCompositeOperation={item.blend_mode} draggable={!item.locked} brightness={item.brightness||0} contrast={item.contrast||0} saturation={item.saturation||0} blurRadius={item.blur||0} onClick={onSelect} onTap={onSelect} onDragEnd={e=>onTransform(e.target)} onTransformEnd={e=>onTransform(e.target)}/>;
+}
+export function DocumentContent({doc,onSelect,onTransform}:{doc:StudioDocument;onSelect:(id:string)=>void;onTransform:(item:StudioLayer,node:Konva.Node)=>void}){
+ const render=(item:StudioLayer)=>{if(item.type==='image')return <Picture key={item.id} item={item} onSelect={()=>onSelect(item.id)} onTransform={n=>onTransform(item,n)}/>;const props={id:item.id,x:item.transform.x,y:item.transform.y,scaleX:item.transform.scale_x,scaleY:item.transform.scale_y,rotation:item.transform.rotation,width:item.width,fill:item.fill,opacity:item.opacity,visible:item.visible,globalCompositeOperation:item.blend_mode,draggable:!item.locked,onClick:()=>onSelect(item.id),onTap:()=>onSelect(item.id),onDragEnd:(e:Konva.KonvaEventObject<DragEvent>)=>onTransform(item,e.target),onTransformEnd:(e:Konva.KonvaEventObject<Event>)=>onTransform(item,e.target)};return item.type==='text'?<Text key={item.id} {...props} text={item.text} fontSize={item.font_size} fontFamily={item.font_family}/>:<Rect key={item.id} {...props} height={item.height}/>;};
+ return <>{doc.layers.filter(l=>!l.artboard_id).map(render)}{doc.artboards?.map(b=><Group key={b.id} clipX={b.x} clipY={b.y} clipWidth={b.width} clipHeight={b.height}>{b.background&&<Rect x={b.x} y={b.y} width={b.width} height={b.height} fill={b.background} listening={false}/>}{doc.layers.filter(l=>l.artboard_id===b.id).map(render)}</Group>)}</>;
+}

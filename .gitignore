@@ -1,0 +1,50 @@
+# Local Studio data and downloaded tools
+/AIStudioData/
+/tools/
+*.aics
+*.db
+*.db-*
+*.sqlite*
+*.part
+
+# Downloaded model weights and caches
+*.safetensors
+*.ckpt
+*.gguf
+*.pth
+*.pt
+*.onnx
+*.bin
+/models/
+/checkpoints/
+/.cache/
+
+# Credentials and machine configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+tunnel-password.txt
+credentials.json
+
+# Python and frontend build outputs
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.py[cod]
+*.egg-info/
+.coverage
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Logs, editor settings, and OS files
+*.log
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
+.DS_Store

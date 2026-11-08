@@ -1,0 +1,7 @@
+import { Check, Minus } from 'lucide-react';
+import { depthVariants } from './depth-models';
+
+const columns=[['Relative depth','Rel. depth'],['Pose estimation','Pose est.'],['Pose conditioning','Pose cond.'],['Gaussian splatting','GS'],['Metric depth','Metric depth'],['Sky segmentation','Sky mask']];
+export function DepthVariants({selected,onSelect}:{selected:string;onSelect:(id:string)=>void}){
+ return <section className="depth-variants"><div className="studio-section-head"><div><h2>Depth Anything 3 variants</h2><p>Capabilities and licenses from the published model cards. Parameter counts do not establish GPU memory requirements.</p></div></div><div className="depth-table-scroll"><table><thead><tr><th>Model</th><th>Params</th>{columns.map(([,label])=><th key={label}>{label}</th>)}<th>License</th></tr></thead><tbody>{depthVariants.map(model=><tr key={model.id} className={selected===model.id?'selected':''}><td><button type="button" onClick={()=>onSelect(model.id)}>{model.name}</button><small>{model.series}</small></td><td>{model.parameters}</td>{columns.map(([capability])=><td key={capability} aria-label={capability+(model.capabilities.includes(capability)?' supported':' not supported')}>{model.capabilities.includes(capability)?<Check size={12}/>:<Minus size={12}/>}</td>)}<td><span className={model.license==='Apache 2.0'?'license-tag':'license-tag noncommercial'}>{model.license}</span></td></tr>)}</tbody></table></div></section>;
+}

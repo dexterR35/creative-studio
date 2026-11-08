@@ -1,0 +1,7 @@
+# Optional FLUX prompt-worker add-on; keep it out of the Studio and ComfyUI environments.
+# Install with the ComfyUI Python using --no-deps --only-binary=:all: and
+# --target AIStudioData/runtimes/flux-pup-python -r backend/requirements-prompt.txt.
+# Official PyPI Windows x86-64 wheel; Python >=3.10 and torch >=2.4,<3.
+bitsandbytes==0.50.2 --hash=sha256:c697963c8fda3dcd0d7ebd9b5211ae4067feef7cd06e0350d4e816a434fe683d
+# Transformers device_map support requires accelerate >=1.1.0 in the native worker.
+accelerate==1.15.0 --hash=sha256:97eacca0b73e45cb867dbf8c5d5d4dc32219544300e0c8992c7334dc2ef33cec

@@ -1,0 +1,64 @@
+SYNTHETIC TEST DATA - NO GPU INFERENCE WAS RUN
+
+myGpt STUDIO | LIVE LOCAL CONSOLE | Europe/Bucharest
+http://127.0.0.1:8011
+Closing this console keeps Studio and its jobs running. Ctrl+C exits the monitor.
+Submitters are local/tunnel browser sessions + IP. Tokens: actual reports only; image/video diffusion uses steps.
+
+[03 Nov 22:54:59] Running: Qwen-Image 2.1 · Full | Queue: 2 | Success: 1 | Failed: 1 | Cancelled: 0
+  Recorded tokens input/output: 321 / 219
+QUEUE (worker order; prompt requests without a number are waiting for the GPU lock)
+         1 | 1a2416e3 | Qwen-Image 2.1 · Full | Local browser 4c1aa859 | waited 0m 52s
+         2 | f51a058e | Qwen-Image 2.1 · Full | Local browser 4c1aa859 | waited 0m 52s
+
+[03 Nov 22:52:24] RUNNING aaaaaaaaaaaa | generation
+  Who: Tunnel browser DEMO0001 @ 203.0.113.8
+  Model: Qwen-Image 2.1 · Full
+  Settings: steps=40 | guidance=1 | seed=42 | width=1024 | height=1024
+  Submitted: 03 Nov 22:52:12 | Start: 03 Nov 22:52:24 | End: --
+  Processing: 2m 35s | Queue wait: 0m 12s
+  Tokens input/output: not reported / not reported
+  Stage: Sampling 18 / 40
+  Prompt: Synthetic console fixture
+
+[03 Nov 22:54:07] QUEUED 1a2416e398b8 | generation
+  Who: Local browser 4c1aa859 @ 127.0.0.1
+  Model: Qwen-Image 2.1 · Full
+  Settings: steps=40 | guidance=1 | seed=10 | width=1024 | height=1024
+  Submitted: 03 Nov 22:54:07 | Start: -- | End: --
+  Processing: -- | Queue wait: 0m 52s
+  Tokens input/output: not reported / not reported
+  Stage: Waiting for worker
+  Prompt: Synthetic queued console test
+
+[03 Nov 22:54:07] QUEUED f51a058ea4f3 | generation
+  Who: Local browser 4c1aa859 @ 127.0.0.1
+  Model: Qwen-Image 2.1 · Full
+  Settings: steps=40 | guidance=1 | seed=11 | width=1024 | height=1024
+  Submitted: 03 Nov 22:54:07 | Start: -- | End: --
+  Processing: -- | Queue wait: 0m 52s
+  Tokens input/output: not reported / not reported
+  Stage: Waiting for worker
+  Prompt: Synthetic queued console test
+
+[03 Nov 22:53:24] SUCCESS cccccccccccc | prompt
+  Who: Tunnel browser DEMO0001 @ 203.0.113.8
+  Model: Official FLUX 3 Prompt Upsampler · 9B
+  Settings: steps=40 | guidance=1 | seed=42 | width=1024 | height=1024
+  Submitted: 03 Nov 22:52:05 | Start: 03 Nov 22:52:17 | End: 03 Nov 22:53:24
+  Processing: 1m 07s | Queue wait: 0m 12s
+  Tokens input/output: 321 / 219
+  Stage: Complete
+  Words input/output: 8 / 180
+  Prompt: Synthetic console fixture
+
+[03 Nov 22:53:24] FAILED bbbbbbbbbbbb | generation
+  Who: Tunnel browser DEMO0001 @ 203.0.113.8
+  Model: FLUX 3 Image Klein · Base
+  Settings: steps=40 | guidance=1 | seed=42 | width=1024 | height=1024
+  Submitted: 03 Nov 22:52:52 | Start: 03 Nov 22:53:04 | End: 03 Nov 22:53:24
+  Processing: 0m 20s | Queue wait: 0m 12s
+  Tokens input/output: not reported / not reported
+  Stage: Failed
+  Error: Synthetic out-of-memory failure
+  Prompt: Synthetic console fixture

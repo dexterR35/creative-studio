@@ -1,0 +1,80 @@
+/* Shared Studio palette. Change the accent here to update every workspace. */
+:root {
+  --color-accent: #af1c7a;
+  --color-accent-rgb: 175, 28, 122;
+  --color-accent-hover: #c42a8d;
+  --color-accent-pressed: #961566;
+  --color-accent-text: #eda6d4;
+  --color-accent-muted: #ce82b3;
+  --color-accent-tint: #f4d3e8;
+  --color-accent-surface: #2e1e29;
+  --color-accent-surface-strong: #412236;
+  --color-accent-border: #63304f;
+  --color-accent-faint: rgba(var(--color-accent-rgb), .03);
+  --color-accent-glow: rgba(var(--color-accent-rgb), .06);
+  --color-accent-wash: rgba(var(--color-accent-rgb), .08);
+  --color-accent-soft: rgba(var(--color-accent-rgb), .12);
+  --color-accent-overlay: rgba(var(--color-accent-rgb), .16);
+  --color-accent-outline: rgba(var(--color-accent-rgb), .24);
+  --color-accent-line: rgba(var(--color-accent-rgb), .34);
+
+  --color-bg: #141414;
+  --color-canvas: #171717;
+  --color-sidebar: #191919;
+  --color-panel: #1b1b1b;
+  --color-panel-alt: #1c1c1c;
+  --color-surface: #202020;
+  --color-input: #222222;
+  --color-raised: #252525;
+  --color-raised-hover: #262626;
+  --color-control: #272727;
+  --color-control-hover: #292929;
+  --color-divider: #2c2c2c;
+  --color-border-subtle: #303030;
+  --color-border: #383838;
+  --color-border-strong: #414141;
+  --color-border-hover: #444444;
+  --color-selected: #343434;
+  --color-scrollbar: #454545;
+
+  --color-white: #ffffff;
+  --color-black: #000000;
+  --color-text: #eeeeee;
+  --color-text-secondary: #dddddd;
+  --color-text-soft: #cccccc;
+  --color-text-dim: #bbbbbb;
+  --color-text-muted: #aaaaaa;
+  --color-text-muted-2: #999999;
+  --color-text-muted-3: #888888;
+  --color-text-faint: #777777;
+  --color-text-disabled: #666666;
+  --color-success: #7fc79b;
+  --color-warning: #d9a75b;
+  --color-danger: var(--color-accent);
+  --color-track: rgba(255, 255, 255, .07);
+  --color-progress-start: rgba(var(--color-accent-rgb), .95);
+  --color-progress-middle: rgba(187, 139, 223, .95);
+  --color-progress-end: rgba(108, 205, 194, .95);
+  --color-progress-gradient: linear-gradient(90deg, var(--color-progress-start), var(--color-progress-middle), var(--color-progress-end));
+
+  /* Compatibility names used by the existing Studio and editor styles. */
+  --accent: var(--color-accent);
+  --accent-hover: var(--color-accent-hover);
+  --accent-soft: var(--color-accent-soft);
+  --accent-text: var(--color-accent-text);
+  --red: var(--color-danger);
+  --green: var(--color-success);
+  --amber: var(--color-warning);
+  --muted: var(--color-text-muted-3);
+  --line: var(--color-divider);
+  --panel: var(--color-panel);
+  --bg: var(--color-bg);
+  --surface: var(--color-panel);
+  --surface-2: var(--color-surface);
+  --surface-3: var(--color-raised-hover);
+  --stroke: var(--color-divider);
+  --stroke-2: var(--color-border);
+  --text: var(--color-text);
+  --text-2: var(--color-text-muted);
+  --text-3: var(--color-text-faint);
+}
