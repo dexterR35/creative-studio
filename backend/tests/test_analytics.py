@@ -121,11 +121,10 @@ def test_analytics_endpoint_filters_and_tunnel_permissions(client, monkeypatch):
 def test_prompt_tracking_persists_outcomes_without_prompt_text(client, monkeypatch, failed):
     from app import main
     source = 'A private idea that must not be copied into analytics'
-    def expand(*args):
+    def expand(*args, **kwargs):
         if failed: raise ValueError('Test inference failure')
         return {'prompt': 'A detailed description of a sunlit room with large windows.', 'provider': 'flux3'}
     monkeypatch.setattr(main.prompts, 'expand', expand)
-    monkeypatch.setattr(main.runtime, 'unload', lambda: None)
     response = client.post('/api/v1/prompts/expand', json={'prompt': source})
     assert response.status_code == (422 if failed else 200)
     event = next(event for event in main.store.all('analytics_events') if event['metrics'].get('input_words') == len(source.split()) and event['status'] == ('failed' if failed else 'completed'))

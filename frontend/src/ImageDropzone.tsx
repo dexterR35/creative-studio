@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react';
 import { LoaderCircle, Upload, X } from 'lucide-react';
-import './ImageDropzone.css';
 
 type Props = {
   label: string;

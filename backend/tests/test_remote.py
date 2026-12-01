@@ -135,7 +135,7 @@ def test_local_model_management_remains_available(tunnel, monkeypatch):
     from app import main
     monkeypatch.setattr(main.runtime, 'submit', lambda payload, kind='generation': {'id': 'f'*32, 'type': kind})
     assert tunnel.post('/api/v1/models/qwen21/install').status_code == 202
-    assert tunnel.post('/api/v1/models/sdxl/unload').status_code == 202
+    assert tunnel.post('/api/v1/models/sdxl/unload').status_code == 409
 
 
 def test_tunnel_can_move_finished_job_to_trash(tunnel):

@@ -1,5 +1,7 @@
 # Local model inventory — D: drive
 
+Current runtime, 29 November 2026: all AI inference now targets the existing ComfyUI server on port 8188. The subprocess adapters described in this historical inventory have been removed. See [the current runtime boundary](MODEL_INTEGRATION.md#runtime-boundary).
+
 Inspected on 2 November 2026. Requested model priorities: **Qwen-Image 2.1 for images** and **MiniMax H3 for video**. Following this inventory, native-process adapters and in-app downloads were implemented. Qwen’s Turbo INT8 transformer and VAE were downloaded to the studio folder; its existing encoder is reused from D:. H3’s existing FL2VA weights, NVFP4 encoder, VAEs and 8-step LoRA are reused from D:. The inventory below records what was present before those downloads. Model cards show current installation and validation state.
 
 ## MiniMax H3

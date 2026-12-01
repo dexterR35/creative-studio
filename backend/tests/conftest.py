@@ -27,3 +27,9 @@ def client():
     from app.main import store
     store.engine.dispose()
 
+
+@pytest.fixture(autouse=True)
+def isolate_comfy_server(monkeypatch):
+    from app.comfy_client import comfy
+    monkeypatch.setattr(comfy, 'information', lambda **kwargs: {})
+    monkeypatch.setattr(comfy, 'request', lambda *args, **kwargs: pytest.fail('Unit tests must mock the shared ComfyUI transport'))

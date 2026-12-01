@@ -23,11 +23,12 @@ from .storage import Store, now
 from .documents import Documents
 from .trash import purge as purge_trash
 from .assets import MAX_UPLOAD, asset_path, import_image
-from .runtime import Runtime
+from .runtime import Runtime, Detached
 from .submissions import SubmissionGuard, SubmissionBodyLimit
 from . import remote
 from . import prompts
 from .analytics import build_report
+from .workbenches import create_router as create_workbench_router
 from .telemetry import attributed_response, console_snapshot, current_submitter, token_count
 
 store = Store()
@@ -52,6 +53,7 @@ app = FastAPI(title='AI Creative Studio', version='0.1.0', lifespan=lifespan)
 app.add_middleware(SubmissionBodyLimit)
 PREFIX = '/api/v1'
 THUMBS = DATA / 'assets' / 'thumbs'
+app.include_router(create_workbench_router(store))
 
 @app.middleware('http')
 async def local_browser_access(request, call_next):
@@ -123,7 +125,7 @@ def require(kind, id):
 def health(request: Request):
     return {'status': 'ok', 'version': '0.1.0', 'storage': str(DATA), 'video_settings_version': 1,
             'reference_images_version': 1, 'editing_variations_version': 1, 'tunnel_privacy_version': 1, 'analytics_version': 2, 'console_version': 1,
-            'trash_version': 2, 'submission_safety_version': 1,
+            'trash_version': 2, 'submission_safety_version': 1, 'inference_engine': 'comfy-server',
             'access': {'remote': remote.is_remote(request.headers), 'manage_models': not remote.is_remote(request.headers)}}
 
 @app.get(PREFIX + '/system/gpu')
@@ -201,7 +203,7 @@ def video_file(id: str):
 
 @app.post(PREFIX + '/models/sdxl/unload', status_code=202)
 def unload(request: Request):
-    return submit_once(request, {}, lambda: runtime.submit({}, 'unload'))
+    raise HTTPException(409, 'Model memory is managed by the shared ComfyUI engine. Studio does not unload models used by other interfaces.')
 
 @app.get(PREFIX + '/prompts/status')
 def prompt_status():
@@ -215,19 +217,22 @@ def expand_prompt(payload: PromptExpansion):
     store.put('analytics_events', event)
     started = None
     try:
-        with runtime.gpu_lock:
-            started = time.perf_counter()
-            store.update('analytics_events', event['id'], started_at=now(), status='running', stage='Loading model / expanding prompt')
-            runtime.unload()
-            result = prompts.expand(payload.prompt, payload.width, payload.height, payload.expected_provider)
-            if result.get('provider') == 'flux3':
-                store.put('model_validation', {'id': prompts.OFFICIAL_ID, 'validated_at': now(),
-                          'runtime': result.get('engine', 'native'), 'peak_vram_mb': result.get('peak_vram_mb')})
-            store.update('analytics_events', event['id'], status='completed', stage='Complete', progress=100, completed_at=now(),
-                         metrics={**event['metrics'], 'processing_seconds': round(time.perf_counter()-started, 3),
-                                  'output_words': len(result.get('prompt', '').split()),
-                                  'input_tokens': token_count(result.get('input_tokens')), 'output_tokens': token_count(result.get('output_tokens'))})
-            return result
+        started = time.perf_counter()
+        store.update('analytics_events', event['id'], started_at=now(), status='running', stage='Submitting prompt expansion to ComfyUI')
+        def check():
+            if runtime.stop.is_set():
+                raise Detached()
+        def submitted(prompt_id):
+            store.update('analytics_events', event['id'], comfy_prompt_id=prompt_id)
+            store.put('workbench_prompts', {'id': prompt_id, 'created_at': now()})
+        result = prompts.expand(payload.prompt, payload.width, payload.height, payload.expected_provider, check=check,
+                                update=lambda **values: store.update('analytics_events', event['id'], **values), submitted=submitted)
+        store.put('model_validation', {'id': prompts.OFFICIAL_ID, 'validated_at': now(), 'runtime': 'comfy-server'})
+        store.update('analytics_events', event['id'], status='completed', stage='Complete', progress=100, completed_at=now(),
+                     metrics={**event['metrics'], 'processing_seconds': round(time.perf_counter()-started, 3),
+                              'output_words': len(result.get('prompt', '').split()),
+                              'input_tokens': token_count(result.get('input_tokens')), 'output_tokens': token_count(result.get('output_tokens'))})
+        return result
     except Exception as error:
         store.update('analytics_events', event['id'], status='failed', completed_at=now(),
                      error=f'{type(error).__name__}: {str(error)[:1200]}', metrics={**event['metrics'], 'processing_seconds': round(time.perf_counter()-started, 3) if started is not None else None})
@@ -255,9 +260,18 @@ def upscale_image(payload: Upscaling, request: Request):
     asset = require('assets', payload.asset_id)
     if asset.get('trashed_at'):
         raise ValueError('Restore this image from Trash before upscaling it.')
+    if payload.kandinsky and payload.kandinsky.protection_mask_id:
+        mask_id = payload.kandinsky.protection_mask_id
+        validate_images([mask_id])
+        mask = require('assets', mask_id)
+        scale = max(mask['width'], mask['height']) / max(asset['width'], asset['height'])
+        if max(mask['width'], mask['height']) > 1536 or any(
+            abs(mask[key] - asset[key] * scale) > 1 for key in ('width', 'height')
+        ):
+            raise ValueError('The protection mask must match the source image shape.')
     limit = CATALOG[payload.model].get('max_output_pixels',40_000_000)
     if asset['width'] * asset['height'] * payload.factor**2 > limit:
-        raise ValueError(f'This model is limited to {limit/1e6:g} megapixels on this computer. Choose 2× or a smaller image.')
+        raise ValueError(f'This model is limited to {limit/1e6:g} megapixels on this computer. Choose a lower scale or a smaller image.')
     values = payload.model_dump()
     values['prompt'] = asset['name'][:100] + f' · {payload.factor}× enhanced'
     return submit_once(request, values, lambda: runtime.submit(values, 'upscale'))

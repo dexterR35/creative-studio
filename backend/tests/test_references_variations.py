@@ -5,7 +5,6 @@ from pathlib import Path
 import sys
 from types import SimpleNamespace
 
-import numpy as np
 from PIL import Image, ImageDraw
 import pytest
 
@@ -78,14 +77,6 @@ def test_invalid_variation_request_never_queues_partial_work(client, monkeypatch
     assert EditingVariations(prompt='Change the image', asset_id=source['id'], operation='image-to-image').mask_id is None
 
 
-@pytest.fixture
-def conditioning(monkeypatch):
-    path = Path(__file__).resolve().parents[2]/'scripts/reference_conditioning.py'
-    spec = importlib.util.spec_from_file_location('test_reference_conditioning', path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    monkeypatch.setitem(sys.modules, 'torch', SimpleNamespace(from_numpy=lambda value: value))
-    return module
 
 
 def test_partial_batch_is_cancelled_when_queue_fills(client, monkeypatch):
@@ -103,79 +94,27 @@ def test_partial_batch_is_cancelled_when_queue_fills(client, monkeypatch):
     assert cancelled == ['c'*32]
 
 
-def fixture_images(tmp_path):
-    paths = []
-    for name, color in [('source', 'red'), ('mask', 'white'), ('reference', 'blue')]:
-        path = tmp_path/(name+'.png')
-        Image.new('RGB', (32, 16), color).save(path)
-        paths.append(str(path))
-    return {'input_path': paths[0], 'mask_path': paths[1], 'reference_paths': paths[2:]}, {'width': 256, 'height': 512, 'prompt': 'Use a blue finish', 'negative_prompt': ''}
 
 
-def test_reference_order_size_and_alpha(conditioning, tmp_path):
-    request, payload = fixture_images(tmp_path)
-    images = conditioning.reference_images(request, payload)
-    assert images[0].shape == images[1].shape == (1, 512, 256, 3)
-    assert np.allclose(images[0][0, 0, 0], [1, 0, 0])
-    assert np.allclose(images[1][0, 0, 0], [1, 1, 1])
-    assert np.allclose(images[2][0, 0, 0], [0, 0, 1])
-    transparent = tmp_path/'transparent.png'
-    Image.new('RGBA', (32, 32), (255, 0, 0, 0)).save(transparent)
-    image = conditioning.reference_images({'reference_paths': [str(transparent)]}, payload)[0]
-    assert np.allclose(image, 1)  # Vision receives transparent pixels over white, not black.
 
 
-def test_qwen_receives_mask_and_additional_reference(conditioning, tmp_path, monkeypatch):
-    request, payload = fixture_images(tmp_path)
-    captured = {}
-    def encode(*args, **kwargs):
-        captured.update(prompt=args[1], **kwargs)
-        return ['positive', 'negative', 'reference-sized latent']
-    monkeypatch.setitem(sys.modules, 'comfy_extras.nodes_qwen', SimpleNamespace(TextEncodeQwenImage21=SimpleNamespace(execute=encode)))
-    assert conditioning.encode_qwen_references(request, payload, 'clip', 'vae')[2] == 'reference-sized latent'
-    assert list(captured['images']) == ['image_1', 'image_2', 'image_3']
-    assert captured['resolution'] == 0 and captured['vae'] == 'vae'
-    assert 'white regions' in captured['prompt'] and captured['prompt'].endswith(payload['prompt'])
 
 
-def test_flux_attaches_references_to_positive_and_negative(conditioning, tmp_path, monkeypatch):
-    request, payload = fixture_images(tmp_path)
-    captured = {}
-    monkeypatch.setitem(sys.modules, 'nodes', SimpleNamespace(CLIPTextEncode=lambda: SimpleNamespace(encode=lambda clip, prompt: [prompt])))
-    def attach(positive, resolution, **kwargs):
-        captured.update(positive=positive, resolution=resolution, **kwargs)
-        return ['conditioned-positive', 'conditioned-negative', 'latent']
-    monkeypatch.setitem(sys.modules, 'comfy_extras.nodes_edit_model', SimpleNamespace(ReferenceMultiLatent=SimpleNamespace(execute=attach)))
-    assert conditioning.encode_flux_references(request, payload, 'clip', 'vae') == ('conditioned-positive', 'conditioned-negative')
-    assert list(captured['images']) == ['image1', 'image2', 'image3']
-    assert captured['negative'] == '' and captured['vae'] == 'vae'
 
 
-def test_masked_native_result_never_changes_pixels_outside_selection(client, tmp_path, monkeypatch):
-    from app import main, native_adapter
+def test_masked_comfy_result_preserves_unselected_pixels(client):
+    from app import main, comfy_adapter
+    from types import SimpleNamespace
     source = upload(client, Image.new('RGB', (64, 64), 'green'))
     mask_image = Image.new('L', (64, 64), 0)
     ImageDraw.Draw(mask_image).rectangle((20, 20, 43, 43), fill=255)
     mask = upload(client, mask_image)
-    interpreter = tmp_path/'venv/Scripts/python.exe'
-    interpreter.parent.mkdir(parents=True)
-    interpreter.write_bytes(b'test')
-    monkeypatch.setattr(native_adapter, 'NATIVE_RUNTIME', tmp_path)
-    monkeypatch.setattr(native_adapter, 'CATALOG', {'qwen21': {'artifacts': [], 'task': 'image', 'name': 'Qwen'}})
-    captured = {}
-    def launch(command, **kwargs):
-        request = json.loads(Path(command[-1]).read_text(encoding='utf-8'))
-        captured.update(request)
-        Image.new('RGB', (256, 256), 'red').save(request['output_path'])
-        Path(request['status_path']).write_text(json.dumps({'done': True}), encoding='utf-8')
-        return SimpleNamespace(returncode=0, poll=lambda: 0)
-    monkeypatch.setattr(native_adapter.subprocess, 'Popen', launch)
-    worker = SimpleNamespace(store=main.store, unload=lambda: None, check=lambda id: None)
-    main.store.put('jobs', {'id': 'a1'*16, 'type': 'editing', 'payload': {}, 'status': 'running'})
-    result = native_adapter.run_native(worker, 'a1'*16, {'model': 'qwen21', 'prompt': 'Add red', 'asset_id': source['id'], 'mask_id': mask['id'], 'feather': 8, 'reference_ids': [source['id']]})
-    assert len(captured['reference_paths']) == 1
+    id = 'a1'*16
+    main.store.put('jobs', {'id': id, 'type': 'editing', 'status': 'running', 'payload': {}})
+    worker = SimpleNamespace(store=main.store, check=lambda id: None)
+    result = comfy_adapter.save_result(worker, id, {'model': 'qwen21', 'prompt': 'Add red', 'asset_id': source['id'], 'mask_id': mask['id'], 'feather': 8}, Image.new('RGB', (64, 64), 'red'))
     with Image.open(io.BytesIO(client.get(result['url']).content)) as image:
-        alpha = np.asarray(image.getchannel('A'))
-        assert np.all(alpha[np.asarray(mask_image) == 0] == 0)
-        assert alpha[32, 32] > 0
+        alpha = image.getchannel('A')
+        assert all(alpha.getpixel((x, y)) == 0 for y in range(64) for x in range(64) if mask_image.getpixel((x, y)) == 0)
+        assert alpha.getpixel((32, 32)) > 0
     assert Image.open(io.BytesIO(client.get(source['url']).content)).convert('RGB').getpixel((0, 0)) == (0, 128, 0)

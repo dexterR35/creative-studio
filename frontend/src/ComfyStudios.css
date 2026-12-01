@@ -1,0 +1,6 @@
+/* The iframe fills the same region as a native generation workspace. */
+.comfy-studios{flex:1;min-height:0;min-width:0;overflow:hidden}
+.comfy-studios[hidden],.comfy-studio-frame[hidden]{display:none}
+.comfy-studio-frame,.comfy-studio-frame iframe{width:100%;height:100%}
+.comfy-studio-frame iframe{display:block;border:0;background:var(--color-bg);color-scheme:dark}
+.comfy-models{margin:0 auto;max-width:1600px}.comfy-models .model-tile>button{font-size:11px;justify-content:center;margin-top:auto}.comfy-models .component-list strong{font-size:10px;overflow-wrap:anywhere}.comfy-models .notice{font-size:11px}

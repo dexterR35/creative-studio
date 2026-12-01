@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { Download, Layers, LoaderCircle, Maximize2, Play, RotateCcw, Trash2, X } from 'lucide-react';
 import { Asset, download, Job, upload } from './api';
 import { GenerationMotion, isActive } from './GenerationMotion';
@@ -38,7 +39,7 @@ function ResultCard({job,onSelect,selected,selectDisabled,onToggle,...p}:ResultA
       {!isActive(job)&&<label className="result-selection" title="Select creation"><input type="checkbox" aria-label={'Select creation: '+(job.payload.prompt||'Untitled creation')} checked={selected} disabled={selectDisabled} onChange={onToggle}/></label>}
       {job.status==='completed'&&job.result?.url&&<button className="result-download" title="Download result" aria-label="Download result" onClick={()=>void save()}><Download size={15}/></button>}
     </div>
-    <div className="result-info"><div className="result-meta"><span>{job.type==='video'?(job.payload.model==='ltx25'?'LTX-2.5 · Video':'H3 · Video'):job.type==='upscale'?imageModelLabel(job.payload.model)+` · ${(job.payload as unknown as {factor?:number}).factor||2}× upscaled`:imageModelLabel(job.payload.model)}</span><span>{job.status==='completed'?p.assets.find(a=>a.id===job.result?.asset_id)?.width||job.payload.width:job.status}{job.status==='completed'&&' × '}{job.status==='completed'&&(p.assets.find(a=>a.id===job.result?.asset_id)?.height||job.payload.height)}</span></div><p title={job.payload.prompt}>{job.payload.prompt}</p>
+    <div className="result-info"><div className="result-meta"><span>{job.type==='upscale'?imageModelLabel(job.payload.model)+` · ${(job.payload as unknown as {factor?:number}).factor||2}× upscaled`:imageModelLabel(job.payload.model)}</span><span>{job.status==='completed'?p.assets.find(a=>a.id===job.result?.asset_id)?.width||job.payload.width:job.status}{job.status==='completed'&&' × '}{job.status==='completed'&&(p.assets.find(a=>a.id===job.result?.asset_id)?.height||job.payload.height)}</span></div><p title={job.payload.prompt}>{job.payload.prompt}</p>
       <div className="result-actions">{job.status==='completed'&&<><button title={job.type==='video'?'Edit first frame':'Open in editor'} onClick={()=>void act('edit')}><Layers size={14}/>{job.type==='video'?'Edit frame':'Edit'}</button><button title={job.type==='video'?'Upscale first frame':'Send to Upscaler'} onClick={()=>void act('upscale')}><Maximize2 size={14}/>{job.type==='video'?'Upscale frame':'Upscale'}</button></>}{!isActive(job)&&p.onReuse&&job.type==='generation'&&<button title="Reuse prompt and settings" aria-label="Reuse prompt and settings" onClick={()=>p.onReuse?.(job)}><RotateCcw size={14}/></button>}</div>
     </div>
   </article>;
@@ -74,6 +75,18 @@ export function ResultGrid({jobs,onSelect,...actions}:ResultActions&{jobs:Job[];
     <div className={'results-grid results-'+layout}>{visible.map(job=><ResultCard key={job.id} job={job} onSelect={onSelect} selected={selected.has(job.id)} selectDisabled={deleting} onToggle={()=>toggle(job.id)} {...actions}/>)}</div>{loader}</>;
 }
 
-export function ResultPreview({job,onClose}: {job:Job;onClose:()=>void}) {
-  return <div className="result-viewer" onClick={onClose}><section role="dialog" aria-modal="true" aria-label="Result preview" onClick={e=>e.stopPropagation()}><header><div><strong>{job.type==='video'?'Video':'Image'} preview</strong><span>{job.type==='video'?(job.payload.model==='ltx25'?'LTX-2.5':'MiniMax H3'):imageModelLabel(job.payload.model)}</span></div><button aria-label="Close preview" onClick={onClose}><X size={20}/></button></header><div className="viewer-media">{job.type==='video'?<video src={job.result?.url} controls autoPlay/>:<img src={job.result?.url} alt={job.payload.prompt}/>}</div><footer><p>{job.payload.prompt}</p><small>{job.type==='video'&&<>{job.result?.duration??job.payload.duration??'—'} s · {job.result?.fps??job.payload.fps??24} fps · {(job.result?.generate_audio??job.payload.generate_audio??true)?'With audio':'Silent'} · </>}Seed {job.payload.seed??'—'} · {job.metrics.processing_seconds??'—'} seconds processing · Saved locally</small></footer></section></div>;
+export function MediaResultPreview({kind,url,description,caption,children,onClose}:{kind:'video'|'image';url?:string;description?:string;caption?:string;children?:ReactNode;onClose:()=>void}) {
+  return <div className="result-viewer" onClick={onClose}><section role="dialog" aria-modal="true" aria-label="Result preview" onClick={e=>e.stopPropagation()} onKeyDown={e=>{if(e.key==='Escape')onClose();}}>
+    <header><div><strong>{kind==='video'?'Video':'Image'} preview</strong>{caption&&<span>{caption}</span>}</div><button aria-label="Close preview" autoFocus onClick={onClose}><X size={20}/></button></header>
+    <div className="viewer-media">{kind==='video'?<video src={url} controls autoPlay playsInline/>:<img src={url} alt={description||'Generated image'}/>}</div>
+    {children&&<footer>{children}</footer>}
+  </section></div>;
+}
+
+export function ResultPreview({job,onClose}:{job:Job;onClose:()=>void}) {
+  const video=job.type==='video';
+  return <MediaResultPreview kind={video?'video':'image'} url={job.result?.url} description={job.payload.prompt}
+    caption={imageModelLabel(job.payload.model)} onClose={onClose}>
+    <p>{job.payload.prompt}</p><small>{video&&<>{job.result?.duration??job.payload.duration??'—'} s · {job.result?.fps??job.payload.fps??24} fps · {(job.result?.generate_audio??job.payload.generate_audio??true)?'With audio':'Silent'} · </>}Seed {job.payload.seed??'—'} · {job.metrics.processing_seconds??'—'} seconds processing · Saved locally</small>
+  </MediaResultPreview>;
 }

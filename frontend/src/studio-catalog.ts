@@ -10,6 +10,8 @@ export const studioWorkspaces = [
   {id:'video-tools',page:'Video Tools',icon:Layers3,description:'Prepare video upscaling and frame interpolation.',input:'Video frame',output:'Processed video',steps:['Clip','Frames','Process','Encode']},
   {id:'audio',page:'Audio Studio',icon:Music2,description:'Prepare speech, sound and music workflows.',input:'Reference artwork',output:'Audio track',steps:['Direction','Voice / sound','Generate','Export']},
 ] as const;
+type StandaloneWorkspace = Extract<typeof studioWorkspaces[number], {id:'image-3d'|'cinema'}>;
+export const standaloneWorkspaces = studioWorkspaces.filter((workspace):workspace is StandaloneWorkspace=>workspace.id==='image-3d'||workspace.id==='cinema');
 export type WorkspaceId = typeof studioWorkspaces[number]['id'];
 export type StudioWorkspaceName = typeof studioWorkspaces[number]['page'];
 export type PlannedModel = {id:string;name:string;workspace:WorkspaceId;scope?:'Image'|'Video'|'Audio';description:string;memory:number|null;tier:'current'|'upgrade'|'review';hardware:string;source:string;backendId?:string;workflow?:string;family?:string;parameters?:string;license?:string;capabilities?:string[]};

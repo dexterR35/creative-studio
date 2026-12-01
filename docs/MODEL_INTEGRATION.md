@@ -1,6 +1,6 @@
 # Qwen 2.1 and MiniMax H3 integration
 
-Implemented and tested on 2 November 2026. The original Turbo and H3 adapters appear as **Validated** in the studio’s Models & downloads screen.
+The 29 November 2026 source migration submits all AI inference to the existing ComfyUI server on port 8188. The separate image/video/upscale, BiRefNet and prompt workers have been removed. The measurements below describe the previous implementation tested on 2 November; they do not validate the migrated workflows. Model validation now requires a successful shared-server result.
 
 ## What runs
 
@@ -23,11 +23,15 @@ Full Qwen-Image 2.1 is now the default image model; Turbo remains available for 
 
 ## Runtime boundary
 
-The studio owns the queue, settings, history, assets, downloads and output handling. An isolated child process imports compatible native inference libraries from the existing `D:\ComfyUI` installation. It uses that installation’s Python environment and reads model files from both the studio model directory and the shared directory.
+Studio owns settings, job records, history, assets, downloads and output handling. `backend/app/comfy_graphs.py` builds native API workflows; `comfy_client.py` submits and monitors them through the shared ComfyUI queue; `comfy_adapter.py` imports saved outputs and preserves masks, alpha and tiled SeedVR blending. `runtime.py` coordinates these requests without importing Torch or running models.
 
-No ComfyUI web server or browser interface is started or called; custom/partner nodes are not initialized. SDXL and the editor work independently of that optional runtime. A machine without the compatible native installation can still use those parts, but cannot run these quantized Qwen/H3 adapters until a compatible runtime is supplied through `AICS_NATIVE_RUNTIME_DIR`.
+Qwen, FLUX, Z-Image, SDXL, H3, LTX, upscalers, background removal, prompt expansion, camera, motion and scene operations use **127.0.0.1:8188**. CPU diagnostics, image compositing and ordinary editor operations remain local CPU work. No second ComfyUI server, automatic ComfyUI startup, global queue clear or model-free request is issued.
 
-SDXL is unloaded before the child starts. GPU jobs run sequentially. Cancellation terminates the owned child process tree, including Windows virtual-environment launchers. Native processes release their memory on exit; model components are currently reloaded for each native generation.
+ComfyUI owns model loading, offloading and inference scheduling alongside OpenJutsu. Prompt ids are persisted before submission. Reopening Studio reconnects to saved image/video/upscale prompts; a lost response does not automatically submit a second workflow. Cancellation deletes only that Studio job's pending ids and sends a targeted interrupt if one is running. Closing Studio leaves submitted ComfyUI work running. Model files stay in place; `ComfyUI-Creative-Studio` registers Studio's model directories and executes the existing BiRefNet architecture inside ComfyUI. Prompt expansion uses native `CLIPLoader`, `TextGenerateV2` and `SaveText`, with no Transformers subprocess fallback.
+
+Activation on 29 November 2026: rendering finished; Studio's Python 3.12 environment and frontend dependencies were installed. ComfyUI's existing Torch stack was retained; its missing `timm` dependency was installed. The frontend production build and submission tests pass, and the updated backend suite covers the shared transport, recovery, targeted cancellation and native graphs. Studio listens on 8000 and the single ComfyUI server on 8188; the old scene service on 8190 was retired. Only the main Git branch exists. Current live inference results are recorded in docs/VALIDATION.md.
+
+The installed Qwen-Image 2.1 Full Q8 GGUF is reused through `UnetLoaderGGUF` when the canonical INT8 Full transformer is absent. The same Qwen 2.1 encoder and VAE are retained, and Models reports the selected precision. The Full checkpoint never substitutes for Qwen Turbo. Other absent catalog weights remain unavailable until installed; historical inventory entries refer to the previous machine layout.
 
 ## Measurements and checks
 

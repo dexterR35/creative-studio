@@ -6,11 +6,11 @@ import http.cookiejar
 import json
 import os
 from pathlib import Path
-import socket
 import subprocess
 import sys
 import time
 import unicodedata
+import webbrowser
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
 from urllib.request import build_opener, HTTPCookieProcessor, ProxyHandler
@@ -162,11 +162,9 @@ def ensure_server(base):
             health = get_json(base+'/api/v1/health')
         except HTTPError as error:
             raise RuntimeError('Port 8000 is already serving another application. Nothing was stopped.') from error
-        except (URLError, TimeoutError):
-            try:
-                with socket.create_connection(('127.0.0.1',8000),timeout=1):
-                    raise RuntimeError('Port 8000 is busy but Studio is not responding. Nothing was stopped.')
-            except ConnectionRefusedError: pass
+        except (URLError, TimeoutError) as error:
+            if not isinstance(getattr(error, 'reason', error), ConnectionRefusedError):
+                raise RuntimeError('Studio did not respond on port 8000. Check whether it is already running.') from error
             if not (ROOT/'frontend/dist/index.html').is_file(): raise RuntimeError('Build the Studio interface before starting.')
             name = datetime.now(ZONE).strftime('studio-%Y%m%d-%H%M%S.log')
             with (logs/name).open('a',encoding='utf-8') as log:
@@ -195,11 +193,13 @@ def main(argv=None):
     parser.add_argument('--once',action='store_true',help='Print the current queue, running jobs and recent results, then exit.')
     parser.add_argument('--json',action='store_true',help='Print one full JSON snapshot, then exit.')
     parser.add_argument('--interval',type=float,default=1)
+    parser.add_argument('--open-browser',action='store_true',help='Open Creative Studio in the browser.')
     args=parser.parse_args(argv)
     if not .25<=args.interval<=30: parser.error('Interval must be between 0.25 and 30 seconds.')
     try:
         base=validate_url(args.url)
         if args.start: ensure_server(base)
+        if args.open_browser: webbrowser.open(base+'/')
         if not args.json:
             print('creativestudio | LIVE LOCAL CONSOLE | Europe/Bucharest\n'+base+'\nClosing this console keeps Studio and its jobs running. Ctrl+C exits the monitor.\nSubmitters are local/tunnel browser sessions + IP. Tokens: actual reports only; image/video diffusion uses steps.\n',flush=True)
         watcher=Watcher(); offline=None

@@ -92,9 +92,13 @@ def test_startup_recovers_interrupted_jobs_beyond_recent_history(isolated_app, m
     runtime.start()
     for job_id in interrupted:
         recovered = store.get('jobs', job_id)
-        assert recovered['status'] == 'failed'
-        assert recovered['stage'] == 'Interrupted by previous shutdown'
-        assert recovered['completed_at']
+        if job_id == interrupted[0]:
+            assert recovered['status'] == 'queued'
+            assert runtime.queue.get_nowait() == job_id
+        else:
+            assert recovered['status'] == 'failed'
+            assert recovered['stage'] == 'Interrupted by previous shutdown'
+            assert recovered['completed_at']
     assert sum(record['status'] == 'completed' for record in store.all('jobs')) == 500
 
 

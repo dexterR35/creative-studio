@@ -74,7 +74,7 @@ def public_json(value, key=''):
     """Remove local machine metadata from HTTP and WebSocket tunnel responses."""
     if isinstance(value, dict):
         private = {'storage', 'local_path', 'shared_path', 'revision', 'sha256', 'repository', 'submitter',
-                   'traceback', 'validation', 'peak_vram_mb', 'load_seconds'}
+                   'traceback', 'validation', 'peak_vram_mb', 'load_seconds', 'comfy_runs', 'comfy_result', 'comfy_prompt_id'}
         return {name: public_json(item, name) for name, item in value.items() if name not in private}
     if isinstance(value, list):
         return [public_json(item, key) for item in value if not isinstance(item, dict) or visible_job(item)]
@@ -83,6 +83,8 @@ def public_json(value, key=''):
             return value.replace('\\', '/').rsplit('/', 1)[-1]
         if key in {'error', 'detail', 'stage', 'message'} and re.search(r'(?:[A-Za-z]:[\\/]|\\\\[^\\]+\\)', value):
             return 'This operation needs the Studio owner’s attention.'
+        if key in {'error', 'detail', 'stage', 'message'}:
+            return value.replace('ComfyUI', 'generation engine')
     return value
 
 

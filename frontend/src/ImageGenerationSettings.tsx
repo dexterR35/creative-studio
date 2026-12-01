@@ -2,9 +2,9 @@ import { GenerationParams } from './api';
 import { imageModelDefaults, imageModelSettings } from './image-models';
 
 export function ImageGenerationSettings({ params, onChange }: { params: GenerationParams; onChange: (params: GenerationParams) => void }) {
-  const settings = imageModelSettings(params.model);
+  const settings = imageModelSettings(params.model, params.moss?.turbo);
   return <div className="image-generation-settings">
-    <div className="label-row"><span>Generation settings</span><button type="button" className="text-button" onClick={() => onChange({ ...params, ...imageModelDefaults(params.model) })}>Use recommended</button></div>
+    <div className="label-row"><span>Generation settings</span><button type="button" className="text-button" onClick={() => onChange({ ...params, ...imageModelDefaults(params.model, params.moss?.turbo) })}>Use recommended</button></div>
     <div className="two-col">
       <label>Steps
         <input aria-label="Steps" aria-describedby="image-steps-help" type="number" required step="1" min={settings.steps.min} max={settings.steps.max} disabled={settings.steps.fixed} value={settings.steps.fixed ? settings.steps.recommended : Number.isFinite(params.steps) ? params.steps : ''} onChange={e => onChange({ ...params, steps: e.target.valueAsNumber })}/>

@@ -1,0 +1,23 @@
+.moss-controls { margin: 12px 0; padding-top: 4px; border-top: 1px solid var(--color-border-subtle) }
+.moss-controls output, .moss-region-controls output { float: right; color: var(--color-accent-text) }
+.moss-controls label.check { display: flex; align-items: center; gap: 6px; margin: 9px 0; font-size: 11px; color: var(--color-text-secondary) }
+.moss-controls .check input { margin: 0; width: auto; accent-color: var(--color-accent) }
+.moss-controls input[type=range] { width: 100%; accent-color: var(--color-accent) }
+.moss-layout { margin: 0 0 15px; padding: 12px; border: 1px solid var(--color-border-subtle); border-radius: 9px; background: var(--color-panel) }
+.moss-layout header, .moss-layout header h2, .moss-layout header > div, .moss-region-actions { display: flex; align-items: center; gap: 6px }
+.moss-layout header { justify-content: space-between; flex-wrap: wrap; margin-bottom: 9px }
+.moss-layout header h2 { margin: 0; font-size: 13px }
+.moss-layout button { padding: 5px 7px; font-size: 11px }
+.moss-layout-plane { position: relative; width: min(100%, 570px); margin: auto; overflow: hidden; touch-action: none; border: 1px dashed var(--color-border-strong); border-radius: 5px; max-height: 480px; background: var(--color-bg); cursor: crosshair }
+.moss-layout-hint { position: absolute; inset: 0; display: grid; place-items: center; color: var(--color-text-muted); pointer-events: none }
+.moss-layout-box { position: absolute; box-sizing: border-box; border: 1px solid var(--color-accent-text); background: var(--color-accent-soft); cursor: move }
+.moss-layout-box[data-kind="character"] { border-color: #aeb2e9; background: rgb(118 123 208 / .17) }
+.moss-layout-box[data-kind="text"] { border-color: #e8c48a; background: rgb(222 168 72 / .14) }
+.moss-layout-box[data-selected="true"] { z-index: 1; outline: 1px solid currentColor }
+.moss-layout-box button { max-width: 100%; overflow: hidden; white-space: nowrap; padding: 2px 4px }
+.moss-resize { position: absolute; right: 0; bottom: 0; width: 13px; height: 13px; border: solid currentColor; border-width: 0 2px 2px 0; cursor: nwse-resize }
+.moss-region-controls { display: grid; grid-template-columns: repeat(auto-fit,minmax(105px,1fr)); align-items: end; gap: 8px; margin-top: 9px }
+.moss-region-controls label { margin: 0; display: block; font-size: 11px }
+.moss-region-controls label > :is(input, select) { display: block; width: 100%; min-height: 28px; padding: 4px 6px; margin-top: 3px; font-size: 11px }
+.moss-region-controls input[type=range] { padding-inline: 0; accent-color: var(--color-accent) }
+.moss-region-actions { grid-column: 1 / -1; flex-wrap: wrap }

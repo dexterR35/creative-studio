@@ -17,7 +17,7 @@
 
 ![Image Generator with a gallery of Creative Studio results](docs/screenshots/showcase/image-generator.png)
 
-Generate a still or clip, send an image to the layer editor or upscaler, and keep finished assets alongside editable projects. Creative Studio runs inference on your machine and stores project data locally. Its charcoal interface uses a shared magenta accent (#AF1C7A).
+Generate a still or clip, send an image to the layer editor or upscaler, and keep finished assets alongside editable projects. Creative Studio is the interface; your existing ComfyUI server on port 8188 runs all AI inference. Project data stays local. Its charcoal interface uses a shared magenta accent (#AF1C7A).
 
 ## What you can do
 
@@ -43,7 +43,7 @@ These integrations require compatible local weights and runtimes. The Models scr
 | --- | --- | --- |
 | Image generation | FLUX 3 Image Klein, FLUX 3 Image Klein Base, Z-Image Turbo, Qwen-Image 2.1 Full, Qwen-Image 2.1 Turbo | Recommended sampling starts at 16, 50, 8, 40, and 8 steps respectively. Qwen and FLUX 3 accept reference images. |
 | AI editing | Qwen-Image 2.1 Full and Turbo, FLUX 3 Image Klein and Base | Reference-conditioned edits and masked fill. |
-| Video generation | MiniMax H3 (8-step), LTX-2.5 22B | H3 accepts text and optional frame references, up to 15 seconds at 24 fps. LTX is prompt-only in Studio, up to 20 seconds at 24 or 25 fps. |
+| Video generation | MiniMax H3, FastH3 V2, Wan 2.2 5B, LTX-2.5 22B | H3 accepts text and optional frame references, up to 15 seconds at 24 fps. LTX is prompt-only in Studio, up to 20 seconds at 24 or 25 fps. |
 | Image upscaling | RealESRGAN x4 Plus, UltraSharp V2, Nomos8k DAT, SeedVR2 3B, SeedVR2 7B | Choose sharpening or diffusion restoration. Large SeedVR outputs use tiles. |
 | Background removal | BiRefNet HR, BiRefNet Matting | Produces a subject layer and editable mask. |
 | Prompt expansion | Official FLUX 3 Prompt Upsampler (Qwen3.5-9B) | Optional local prompt expansion. Disable Auto-expand to use the original prompt. |
@@ -53,21 +53,12 @@ These integrations require compatible local weights and runtimes. The Models scr
 
 ## Tool catalog
 
-The sidebar groups **110 entries** into 66 Image apps, 42 Video apps, and 2 Audio apps. **Existing tool handoff** passes a brief or asset into a working Studio tool for review. **Adapter planned** identifies a setup that needs a compatible runtime before it can execute. LTX and H3 generation are in Video Generator. The catalog includes [Freefield metadata and source attribution](frontend/src/catalog-source/README.md).
+The sidebar groups specialized tools into Video apps and Audio apps. Remove background appears directly below Image Upscaler. Camera Angles and Scene Studio open directly from the sidebar. Character swapping, motion transfer and Wan-Dancer open connected ComfyUI workspaces. **Existing tool handoff** passes a brief or asset into a working Studio tool for review. **Adapter planned** identifies a setup that needs a compatible runtime before it can execute. LTX and H3 generation are in Video Generator. The catalog includes [Freefield metadata and source attribution](frontend/src/catalog-source/README.md).
 
 <details>
-<summary>Image apps (66)</summary>
+<summary>Video apps and Audio apps</summary>
 
-**Open in an existing tool** — Image upscale, Remove background, Product placement, Character (one or three references), Moodboard, Photodump, AI Influencer (Your Photo and standalone), Billboard, Breakdown, Brick Toy, Burning Sunset, 60s Cafe, Character Swap, Color Grade, Comic Book, Commercial Faces, Edit Text, Fashion Factory, 3D Figure, Fridge Ad, Game Styles, Giallo Horror, Giant Product, Glitter Sticker, Graffiti Ad, Studio Headshot, Image Effects, J-Magazine, J-Poster, Japanese Show, Macro Product, Macro Scene, Mascot, Meme Generator, Micro-Beasts, Street Mural, Outfit Shot, Outfit Swap, Outfit Vending, Packshot, Pixel Game, Plushie, Poster, Renaissance, 3D Render, Sketch to Real, Skin Enhancer, Style Snap, Virtual Try-On, UGC Shot, and Victory Card.
-
-**Planning** — Relight, Depth & normal maps, Depth Anything 3, Angles, Expand Image, Face Swap, Layout Image, Paint App, Shots, Style Reference, Styles, What's Next, and Zooms.
-
-</details>
-
-<details>
-<summary>Video apps (42) and Audio apps (2)</summary>
-
-**Video planning** — Video upscale, Video background remover, Slow motion / smoothing, Extend video, VFX (Clean plate, Day to night, Water), Transitions, Camera controls, Copy camera movement, Genjutsu, Reframe video, SDR to HDR, Mixed media, Transformations, Dub / lip-sync, Effects, Character swap, Motion transfer, Reshoot / camera angles, Speak, Talking, ASMR Host, ASMR Product, ASMR Whisper, Behind the Scenes, Bullet Time Scene, Bullet Time Splash, Bullet Time White, Chameleon, Cinema Studio Video, Cloud Surf, Idol, Kick Ad, Magic Button, Melting Doodle, Mukbang, Rap Video, Roller Coaster, Storm Creature, Truck Ad, and Volcano Ad.
+**Video planning** — Video upscale, Video background remover, Slow motion / smoothing, Extend video, VFX (Clean plate, Day to night, Water), Transitions, Camera controls, Copy camera movement, Genjutsu, Reframe video, SDR to HDR, Mixed media, Transformations, Dub / lip-sync, Effects, Reshoot / camera angles, Speak, Talking, ASMR Host, ASMR Product, ASMR Whisper, Behind the Scenes, Bullet Time Scene, Bullet Time Splash, Bullet Time White, Chameleon, Cinema Studio Video, Cloud Surf, Idol, Kick Ad, Magic Button, Melting Doodle, Mukbang, Rap Video, Roller Coaster, Storm Creature, Truck Ad, and Volcano Ad.
 
 **Audio planning** — Music and Sound effects.
 
@@ -86,7 +77,11 @@ cd creative-studio
 
 Open **http://127.0.0.1:8000/**. Once installed, **Start Studio.cmd** also starts the local server and monitoring console. **Monitor Studio.cmd** attaches to a running server, and **Restart Studio.cmd** checks for active jobs before restarting.
 
-For local GPU packages, run setup with -GPU. The optional -Model switch downloads legacy SDXL. For the native Qwen, FLUX, and video adapters, point AICS_NATIVE_RUNTIME_DIR at a compatible ComfyUI Python installation before starting. The default is D:\ComfyUI. Studio uses those libraries in a separate worker process and does not require the ComfyUI web server.
+Keep your existing ComfyUI server running on **127.0.0.1:8188**. All AI image generation, editing, upscaling, video, background removal and prompt expansion submit workflows to its shared queue. Creative Studio does not launch another ComfyUI instance or an inference worker. Camera, Motion Studio, character swapping and Scene Studio use the same engine.
+
+The local `ComfyUI-Creative-Studio` extension registers the existing `AIStudioData/models/native` and SDXL folders and provides the BiRefNet node using the existing vendored architecture. `AICS_COMFY_PORTABLE_DIR` selects the portable installation used for controller assets; `AICS_SHARED_MODELS_DIR` selects additional shared model files. If you customize `AICS_DATA_DIR`, give ComfyUI the same setting. The optional setup `-Model` switch downloads SDXL; Studio itself no longer needs CUDA, Torch or Diffusers packages.
+
+The shared-server migration was activated on 29 November 2026: dependencies installed, production frontend built, Studio and ComfyUI restarted. The CPU backend suite and frontend submission tests pass. See [runtime notes](docs/MODEL_INTEGRATION.md) for installed-model and inference validation details.
 
 Models can reuse matching local files or fetch supported artifacts through the Models screen. Your data lives in AIStudioData/ by default. Set AICS_DATA_DIR before startup to move it. The API binds to localhost by default. The optional password-protected tunnel has separate controls, and model installation and permanent Trash deletion require local access.
 

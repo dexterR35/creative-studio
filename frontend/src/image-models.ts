@@ -6,11 +6,19 @@ export function generationInputIssue(params: GenerationParams): string | null {
   if (!Number.isInteger(params.steps) || params.steps < 1 || params.steps > 80) return 'Steps: use a whole number from 1 to 80.';
   if (!Number.isFinite(params.guidance) || params.guidance < 0 || params.guidance > 20) return 'Guidance: use a number from 0 to 20.';
   if (!Number.isInteger(params.seed) || params.seed < -1 || params.seed > 4294967295) return 'Seed: use −1 for random or a whole number from 0 to 4294967295.';
-  if ([params.width, params.height].some(value => !Number.isInteger(value) || value < 256 || value > 1536 || value % 64) || params.width * params.height > 1572864) return 'Resolution: use multiples of 64, from 256 to 1536, with at most 1,572,864 pixels.';
+  const moss = params.model === 'moss-image';
+  const maxEdge = moss ? 2048 : 1536;
+  const alignment = moss ? 16 : 64;
+  if ([params.width, params.height].some(value => !Number.isInteger(value) || value < 256 || value > maxEdge || value % alignment) || params.width * params.height > 1572864)
+    return `Resolution: use multiples of ${alignment}, from 256 to ${maxEdge}, with at most 1,572,864 pixels.`;
+  if (moss && params.moss?.boxes.some(box => !(box.type === 'text' ? box.text : box.desc).trim()))
+    return 'Add a description or exact lettering to each image region.';
   return null;
 }
 
-export const imageModelDefaults = (model: string) => model === 'qwen21-full'
+export const imageModelDefaults = (model: string, mossTurbo = true) => model === 'moss-image'
+  ? { steps: mossTurbo ? 8 : 25, guidance: mossTurbo ? 1 : 3 }
+  : model === 'qwen21-full'
   ? { steps: 40, guidance: 1 }
   : model === 'flux3-klein' ? { steps: 16, guidance: 1 }
   : model === 'z-image-turbo' ? { steps: 8, guidance: 1 }
@@ -23,13 +31,14 @@ export const referenceImageSize = (image: { width: number; height: number }) => 
   return { width: Math.max(256, Math.round(image.width * scale / 64) * 64), height: Math.max(256, Math.round(image.height * scale / 64) * 64) };
 };
 
-export const imageModelSettings = (model: string) => {
-  const defaults = imageModelDefaults(model);
-  const fixedSteps = ['qwen21', 'flux2-klein-4b'].includes(model);
-  const unusedGuidance = ['qwen21', 'flux2-klein-4b', 'flux3-klein', 'z-image-turbo'].includes(model);
+export const imageModelSettings = (model: string, mossTurbo = true) => {
+  const defaults = imageModelDefaults(model, mossTurbo);
+  const turbo = model === 'moss-image' && mossTurbo;
+  const fixedSteps = turbo || ['qwen21', 'flux2-klein-4b'].includes(model);
+  const unusedGuidance = turbo || ['qwen21', 'flux2-klein-4b', 'flux3-klein', 'z-image-turbo'].includes(model);
   return {
     steps: { recommended: defaults.steps, min: fixedSteps ? defaults.steps : 1, max: fixedSteps ? defaults.steps : 80, fixed: fixedSteps },
-    guidance: { recommended: defaults.guidance, min: 0, max: 20, unused: unusedGuidance },
+    guidance: { recommended: defaults.guidance, min: model === 'moss-image' ? 1 : 0, max: model === 'moss-image' ? 10 : 20, unused: unusedGuidance },
   };
 };
 
@@ -46,7 +55,14 @@ export const imageModelLabel = (model: string) => ({
   'flux3-klein': 'FLUX 3 Klein',
   'flux3-klein-base': 'FLUX 3 Klein · Base',
   'z-image-turbo': 'Z-Image Turbo',
+  'moss-image': 'MOSS-Image · 5B',
   diagnostic: 'Diagnostic',
+  h3: 'MiniMax H3',
+  fasth3: 'FastH3 V2',
+  'wan22-5b': 'Wan 2.2 · 5B',
+  'wan22-i2v-lightning': 'Wan 2.2 I2V 14B Lightning',
+  ltx25: 'LTX-2.5',
+  'ltx25-uncensored': 'LTX-2.5 Uncensored Turbo',
 }[model] || model);
 
 export const modelTagline = (model: string) => ({
@@ -56,6 +72,7 @@ export const modelTagline = (model: string) => ({
   'flux3-klein': 'Newest FLUX · 16 steps',
   'flux3-klein-base': 'Max control · 50 steps',
   'z-image-turbo': 'Photoreal · 8 steps',
+  'moss-image': 'Region layout · 8-step Turbo',
   sdxl: 'Classic · flexible',
   diagnostic: 'CPU test pattern',
   'realesrgan-x4': 'Balanced · fast',
@@ -64,6 +81,9 @@ export const modelTagline = (model: string) => ({
   'seedvr2-3b': 'Diffusion restore',
   'seedvr2-7b': 'Max detail · slower',
   h3: 'Video + audio · 8 steps',
+  fasth3: 'Text or start image · 8 steps + audio',
+  'wan22-5b': 'Text or start image · silent video',
+  'wan22-i2v-lightning': 'Image to video · 4–8 steps · 16 fps',
   ltx25: 'Newest video · up to 720p',
 }[model] || 'Local model');
 

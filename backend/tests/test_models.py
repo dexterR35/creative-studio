@@ -13,7 +13,7 @@ def model_files(tmp_path, monkeypatch):
     payload=b'checked-model-weights'
     item=catalog.artifact('test/model','a'*40,'diffusion_models/test.safetensors',len(payload),hashlib.sha256(payload).hexdigest())
     monkeypatch.setattr(catalog,'NATIVE_MODELS',native)
-    monkeypatch.setattr(catalog,'NATIVE_RUNTIME',shared)
+    monkeypatch.setattr(catalog,'SHARED_MODELS',shared/'models')
     monkeypatch.setattr(catalog,'CATALOG',{'test':{'artifacts':[item]}})
     return native,shared,item,payload
 
@@ -209,7 +209,7 @@ def test_full_qwen_generation_reaches_native_worker(client, monkeypatch):
     def native(worker, id, payload):
         received.append(payload)
         return {'asset_id': 'b'*32, 'url': '/native-test.png'}
-    monkeypatch.setattr(runtime, 'run_native', native)
+    monkeypatch.setattr(runtime, 'run_image', native)
     response = client.post('/api/v1/generations', json={'prompt': 'A sunlit room', 'model': 'qwen21-full'})
     assert response.status_code == 202
     deadline = time.monotonic() + 10
@@ -240,7 +240,7 @@ def test_upscale_input_limits_and_native_routing(client, monkeypatch, model):
     assert client.post('/api/v1/upscales',json={'asset_id':source['id'],'factor':3}).status_code==422
     assert client.post('/api/v1/upscales',json={'asset_id':'a'*32,'factor':2}).status_code==404
     received=[]
-    monkeypatch.setattr(runtime,'run_native',lambda worker,id,p: received.append(p) or {'asset_id':'b'*32,'source_asset_id':p['asset_id'],'url':'/enhanced.png'})
+    monkeypatch.setattr(runtime,'run_upscale',lambda worker,id,p: received.append(p) or {'asset_id':'b'*32,'source_asset_id':p['asset_id'],'url':'/enhanced.png'})
     response=client.post('/api/v1/upscales',json={'asset_id':source['id'],'factor':4,'model':model,'color_correction':'wavelet','seed':123})
     job=wait_job(client,response.json()['id'])
     assert job['status']=='completed',job
@@ -313,18 +313,14 @@ def test_flux3_models_use_official_defaults_and_local_files():
     assert Editing(prompt='Edit',model='flux3-klein-base',asset_id='a'*32).guidance == 3.5
 
 def test_seedvr_tiles_cover_large_outputs_with_overlap():
-    import importlib.util
-    from pathlib import Path
-    path = Path(__file__).resolve().parents[2] / 'scripts' / 'native_seedvr.py'
-    spec = importlib.util.spec_from_file_location('native_seedvr', path)
-    seedvr = importlib.util.module_from_spec(spec); spec.loader.exec_module(seedvr)
+    from app import comfy_adapter as seedvr
     for length in (1000, 1536, 2048, 3072, 4096, 6144):
         starts = seedvr.tile_starts(length)
-        assert starts[0] == 0 and min(length, starts[-1] + seedvr.TILE) == length
-        assert all(b - a <= seedvr.TILE - seedvr.OVERLAP for a, b in zip(starts, starts[1:]))
+        assert starts[0] == 0 and min(length, starts[-1] + 1536) == length
+        assert all(b - a <= 1280 for a, b in zip(starts, starts[1:]))
     assert len(seedvr.tile_starts(4096)) * len(seedvr.tile_starts(6144)) == 15
-    edge = seedvr.feather(seedvr.TILE, 0, seedvr.TILE, 4096)
-    assert edge[0] == 1 and edge[-1] < 0.01
+    edge = seedvr.tile_weights(1536, 1, 0, 0, 4096, 1)
+    assert edge.getpixel((0, 0)) == 1 and edge.getpixel((1535, 0)) < .01
     from app.model_catalog import CATALOG
     assert CATALOG['seedvr2-3b']['max_output_pixels'] >= 4096 * 6144
 
@@ -348,10 +344,6 @@ def test_ltx25_video_rules_and_frame_counts():
     with pytest.raises(ValueError): VideoGeneration(model='ltx25',prompt='A wave',width=1280,height=704,asset_id='a'*32)
     with pytest.raises(ValueError): VideoGeneration(model='h3',prompt='A wave',width=1280,height=704)
     assert VideoGeneration(model='h3',prompt='A wave',width=768,height=512).width==768
-    path=Path(__file__).resolve().parents[2]/'scripts'/'native_ltx.py'
-    spec=importlib.util.spec_from_file_location('native_ltx',path); ltx=importlib.util.module_from_spec(spec); spec.loader.exec_module(ltx)
-    assert [ltx.frame_count(d) for d in (1,2,5)]==[25,49,121]
-    assert all((ltx.frame_count(d)-1)%8==0 for d in (0.2,1.3,3.7,5))
     assert CATALOG['ltx25']['task']=='video' and len(CATALOG['ltx25']['artifacts'])==5
 
 
@@ -371,117 +363,6 @@ def test_official_flux_prompt_model_is_pinned_and_separate_from_image_models():
     assert instructions['path'] == 'prompt_upsamplers/flux3/system_prompts.json'
     assert instructions['size'] == 12602
     assert instructions['sha256'] == 'b5da3ed8bc04ab59dbdb747930f7dbff847e868903fed8028f85ee1a4ac82fb4'
-    hf_files = spec['artifacts'][2:]
-    assert {item['remote_path'] for item in hf_files} == {
-        'config.json', 'generation_config.json', 'tokenizer.json', 'tokenizer_config.json',
-        'chat_template.jinja', 'preprocessor_config.json', 'processor_config.json',
-        'video_preprocessor_config.json',
-    }
-    assert all(item['path'] == 'prompt_upsamplers/flux3/hf/' + item['remote_path'] for item in hf_files)
-    tokenizer = next(item for item in hf_files if item['remote_path'] == 'tokenizer.json')
-    assert tokenizer['size'] == 19989325
-    assert tokenizer['sha256'] == '06b9509352d2af50381ab2247e083b80d32d5c0aba91c272ca9ff729b6a0e523'
+    assert len(spec['artifacts']) == 2
     with pytest.raises(ValueError):
         Generation(prompt='A lighthouse', model='flux3-prompt-upsampler')
-
-
-@pytest.fixture
-def prompt_model_files(tmp_path, monkeypatch):
-    from types import SimpleNamespace
-
-    spec = dict(catalog.CATALOG['flux3-prompt-upsampler'])
-    payloads = [b'official-pup-weight-fixture', b'{"t2i":"Describe the requested scene."}']
-    payloads += [b'official-hf-resource-fixture:' + item['remote_path'].encode()
-                 for item in spec['artifacts'][2:]]
-    spec['artifacts'] = [{**item, 'size': len(payload), 'sha256': hashlib.sha256(payload).hexdigest()}
-                         for item, payload in zip(spec['artifacts'], payloads)]
-    native, runtime = tmp_path / 'native', tmp_path / 'runtime'
-    native.mkdir()
-    for path in ('venv/Scripts/python.exe', 'comfy/text_encoders/qwen35.py',
-                 'comfy_extras/nodes_textgen.py'):
-        target = runtime / path
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(b'fixture')
-    monkeypatch.setattr(catalog, 'CATALOG', {'flux3-prompt-upsampler': spec})
-    monkeypatch.setattr(catalog, 'NATIVE_MODELS', native)
-    monkeypatch.setattr(catalog, 'NATIVE_RUNTIME', runtime)
-    return SimpleNamespace(native=native, runtime=runtime, spec=spec, payloads=payloads,
-                           store=SimpleNamespace(get=lambda kind, id: None))
-
-
-def test_official_prompt_install_uses_public_remote_names_and_verifies_all_files(prompt_model_files, monkeypatch):
-    files = prompt_model_files
-    requested = []
-    original = httpx.Client
-
-    def handler(request):
-        assert 'authorization' not in request.headers
-        for item, payload in zip(files.spec['artifacts'], files.payloads):
-            expected = f'https://huggingface.co/{item["repository"]}/resolve/{item["revision"]}/{item["remote_path"]}'
-            if str(request.url) == expected:
-                requested.append(item['remote_path'])
-                return httpx.Response(200, content=payload)
-        pytest.fail(f'Unexpected download source: {request.url}')
-
-    monkeypatch.setattr(catalog.httpx, 'Client', lambda **kw: original(transport=httpx.MockTransport(handler), **kw))
-    result = catalog.install_model('flux3-prompt-upsampler', lambda **kw: None, lambda: None)
-    assert requested == [item['remote_path'] for item in files.spec['artifacts']]
-    assert result['installed'] and result['downloaded_bytes'] == sum(map(len, files.payloads))
-    for item, payload in zip(files.spec['artifacts'], files.payloads):
-        assert (files.native / item['path']).read_bytes() == payload
-    installed = catalog.native_catalog(files.store)[0]
-    assert installed['installed'] and installed['runnable']
-    assert installed['status'] == 'Ready to test' and not installed['validated']
-
-
-def test_prompt_hf_resources_reuse_existing_bf16_checkpoint(prompt_model_files, monkeypatch):
-    files = prompt_model_files
-    for item, payload in zip(files.spec['artifacts'][:2], files.payloads[:2]):
-        target = files.native / item['path']
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(payload)
-    original = httpx.Client
-    requested = []
-
-    def handler(request):
-        remote_name = str(request.url).rsplit('/', 1)[-1]
-        assert remote_name not in {'model.safetensors', 'system_prompts.json'}
-        for item, payload in zip(files.spec['artifacts'][2:], files.payloads[2:]):
-            if item['remote_path'] == remote_name:
-                requested.append(remote_name)
-                return httpx.Response(200, content=payload)
-        pytest.fail(f'Unexpected metadata request: {request.url}')
-
-    monkeypatch.setattr(catalog.httpx, 'Client', lambda **kw: original(transport=httpx.MockTransport(handler), **kw))
-    result = catalog.install_model('flux3-prompt-upsampler', lambda **kw: None, lambda: None)
-    assert requested == [item['remote_path'] for item in files.spec['artifacts'][2:]]
-    assert result['downloaded_bytes'] == sum(map(len, files.payloads[2:]))
-    assert (files.native / files.spec['artifacts'][0]['path']).read_bytes() == files.payloads[0]
-    assert catalog.native_catalog(files.store)[0]['installed']
-
-
-def test_prompt_catalog_reports_missing_files_with_its_own_available_runtime(prompt_model_files):
-    files = prompt_model_files
-    # The prompt runtime is independent of the Qwen-Image adapter.
-    assert not (files.runtime / 'comfy/text_encoders/qwen_image21.py').exists()
-    status = catalog.native_catalog(files.store)[0]
-    assert status['runtime_available'] and not status['installed'] and not status['runnable']
-    assert status['status'] == 'Missing model files'
-    assert status['missing_bytes'] == sum(map(len, files.payloads))
-    assert all(component['downloadable'] and not component['present'] for component in status['components'])
-
-
-@pytest.mark.parametrize('missing', ['venv/Scripts/python.exe', 'comfy/text_encoders/qwen35.py',
-                                    'comfy_extras/nodes_textgen.py'])
-def test_prompt_catalog_requires_its_text_generation_runtime(prompt_model_files, missing):
-    files = prompt_model_files
-    # An otherwise working image runtime must not mark the prompt model runnable.
-    (files.runtime / 'comfy/text_encoders/qwen_image21.py').write_bytes(b'fixture')
-    for item, payload in zip(files.spec['artifacts'], files.payloads):
-        target = files.native / item['path']
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(payload)
-    (files.runtime / missing).unlink()
-    status = catalog.native_catalog(files.store)[0]
-    assert status['installed'] and not status['runtime_available'] and not status['runnable']
-    assert status['status'] == 'Runtime unavailable'

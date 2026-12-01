@@ -23,7 +23,7 @@ Paint uses a transparent image layer; subsequent strokes replace its asset refer
 
 **Properties → Remove background** or **AI Tools → Remove background** runs the installed BiRefNet HR or Matting model. The result is a new subject layer using the original source image and a separate grayscale mask. The base layer is hidden, not deleted. Undo restores the previous visibility and layer list together. Masks can be painted or refined after segmentation; complex or dark subjects may require manual corrections.
 
-The application uses local weights beneath `AIStudioData/models/birefnet` and this checkout's own `.venv/Scripts/python.exe`. Override those with `AICS_BIREFNET_MODELS` and `AICS_BIREFNET_RUNTIME` if needed. It no longer reads lluna's `D:\Studio` folder. Inference imports the fixed vendored MIT-licensed architecture, loads local safetensors with strict key/shape checks, and does not enable remote model code. Missing runtime/weight installations are reported; a BiRefNet installer UI is not implemented yet.
+Background inference uses the shared ComfyUI engine on 8188 through the Creative Studio extension. Weights remain beneath `AIStudioData/models/birefnet`; `AICS_BIREFNET_MODELS` can override that folder in ComfyUI. Studio itself does not import GPU libraries. The extension imports the fixed vendored MIT-licensed architecture and loads local safetensors with strict key/shape checks, without remote model code. Missing weights are reported; a BiRefNet installer UI is not implemented yet.
 
 Background removal shares the same coordinated GPU job queue as generation. Each job runs in an isolated process, and results remain in the asset library if the editor is left before the result can be attached.
 

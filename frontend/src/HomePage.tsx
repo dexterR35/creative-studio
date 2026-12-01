@@ -4,7 +4,8 @@ import { ArrowRight, ArrowUpRight, Cpu, FolderOpen, Grid2X2, Image, Images, Laye
 import { Asset, StudioDocument } from './api';
 import type { Page } from './main';
 import { thumb } from './lazy';
-import { studioWorkspaces } from './studio-catalog';
+import { standaloneWorkspaces } from './studio-catalog';
+import { Camera, Clapperboard, Layers3 } from 'lucide-react';
 
 const tools: { page: Page; title: string; description: string; icon: typeof Image; color: string }[] = [
   { page: 'Image Generator', title: 'Image', description: 'Create images from your ideas', icon: Image, color: 'indigo' },
@@ -14,7 +15,10 @@ const tools: { page: Page; title: string; description: string; icon: typeof Imag
   { page: 'Style & Character', title: 'Styles', description: 'Keep your favorite creative directions', icon: Palette, color: 'purple' },
   { page: 'Asset Library', title: 'Library', description: 'Browse your images and original files', icon: Images, color: 'amber' },
   { page: 'Model Manager', title: 'Models', description: 'Manage the models installed in Studio', icon: Cpu, color: 'neutral' },
-  ...studioWorkspaces.map(({page,description,icon})=>({page,title:page,description,icon,color:'neutral'})),
+  {page:'Camera Angles',title:'Camera angles',description:'Reframe an image from 96 camera viewpoints',icon:Camera,color:'neutral'},
+  {page:'Motion Studio',title:'Motion Studio',description:'Swap characters, transfer motion and animate a dance',icon:Clapperboard,color:'neutral'},
+  {page:'Scene Studio',title:'Scene Studio',description:'Extract and place objects, repair backgrounds and generate',icon:Layers3,color:'neutral'},
+  ...standaloneWorkspaces.map(({page,description,icon})=>({page,title:page,description,icon,color:'neutral'})),
 ];
 
 type Props = { docs: StudioDocument[]; assets: Asset[]; go: (page: Page) => void; onNew: () => void; openDoc: (doc: StudioDocument) => void; openAsset: (asset: Asset) => void; importProject: (file?: File) => void; onPrompt: (prompt: string) => void };
@@ -43,7 +47,7 @@ export function HomePage({ docs, assets, go, onNew, openDoc, openAsset, importPr
   }, [preview]);
   return <div className="studio-home">
     <section className="home-welcome"><h1>{greeting}, start creating!</h1><div className="home-search"><Search size={18}/><input ref={search} aria-label="Search your work" placeholder="Search projects, creations and tools…" value={query} onChange={event => setQuery(event.target.value)}/>{query ? <button type="button" aria-label="Clear search" onClick={() => setQuery('')}><X size={16}/></button> : <kbd>Ctrl K</kbd>}</div></section>
-    <div className="home-shortcuts">{[...tools.slice(0,6),tools[7]].map(({ page, title, icon: Icon, color }) => <button key={page} onClick={() => go(page)}><span className={'home-tool-icon ' + color}><Icon size={21}/></span><strong>{title}</strong></button>)}<button onClick={() => setAllTools(!allTools)} aria-expanded={allTools}><span className="home-tool-icon neutral"><Grid2X2 size={21}/></span><strong>All tools</strong></button></div>
+    <div className="home-shortcuts">{[...tools.slice(0,4),...tools.filter(tool=>tool.page==='Motion Studio'||tool.page==='Scene Studio')].map(({ page, title, icon: Icon, color }) => <button key={page} onClick={() => go(page)}><span className={'home-tool-icon ' + color}><Icon size={21}/></span><strong>{title}</strong></button>)}<button onClick={() => setAllTools(!allTools)} aria-expanded={allTools}><span className="home-tool-icon neutral"><Grid2X2 size={21}/></span><strong>All tools</strong></button></div>
     {allTools && <section className="home-tool-directory"><div className="home-section-heading"><h2>Your creative tools</h2><button aria-label="Close tool directory" onClick={() => setAllTools(false)}><X size={16}/></button></div><div>{tools.map(({ page, title, description, icon: Icon }) => <button key={page} onClick={() => go(page)}><Icon size={18}/><span><strong>{title}</strong><small>{description}</small></span><ArrowUpRight size={14}/></button>)}</div></section>}
     {term ? <section className="home-search-results"><div className="home-section-heading"><h2>Search results</h2><span>{projects.length + creations.length + matches.length} matches</span></div>
       {matches.length > 0 && <div className="home-search-tools">{matches.map(tool => <button key={tool.page} onClick={() => go(tool.page)}><tool.icon size={16}/>{tool.title}<ArrowRight size={14}/></button>)}</div>}

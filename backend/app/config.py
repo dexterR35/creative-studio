@@ -4,11 +4,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 DATA = Path(os.environ.get('AICS_DATA_DIR', ROOT / 'AIStudioData')).resolve()
 MODEL = DATA / 'models' / 'sdxl'
-NATIVE_RUNTIME = Path(os.environ.get('AICS_NATIVE_RUNTIME_DIR', 'D:/ComfyUI')).resolve()
+COMFY_PORTABLE = Path(os.environ.get('AICS_COMFY_PORTABLE_DIR', ROOT.parent / 'ComfyUI_windows_portable_nvidia' / 'ComfyUI_windows_portable')).resolve()
+COMFY_ROOT = COMFY_PORTABLE / 'ComfyUI'
+COMFY_URL = 'http://127.0.0.1:8188'
+SHARED_MODELS = Path(os.environ.get('AICS_SHARED_MODELS_DIR', COMFY_ROOT / 'models')).resolve()
 NATIVE_MODELS = DATA / 'models' / 'native'
-# BiRefNet runs in this checkout's own environment with weights kept in the studio data folder.
-BIREFNET_RUNTIME = Path(os.environ.get('AICS_BIREFNET_RUNTIME', ROOT / '.venv' / 'Scripts' / 'python.exe'))
-BIREFNET_MODELS = Path(os.environ.get('AICS_BIREFNET_MODELS', DATA / 'models' / 'birefnet'))
 
 def prepare_storage():
     for folder in ('models', 'assets', 'database', 'documents/projects', 'documents/autosaves', 'exports', 'datasets', 'loras', 'logs'):

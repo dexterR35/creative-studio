@@ -150,17 +150,29 @@ def test_start_launches_hidden_backend_with_standard_loopback_arguments(console,
     calls=[]
     def get(url):
         calls.append(url)
-        if len(calls)==1:raise URLError('offline')
+        if len(calls)==1:raise URLError(ConnectionRefusedError())
         return {'status':'ok','storage':str(tmp_path)}
     captured={}
     def spawn(args,**kwargs):captured.update(args=args,**kwargs);return SimpleNamespace(poll=lambda:None)
     monkeypatch.setattr(console,'get_json',get)
-    monkeypatch.setattr(console.socket,'create_connection',lambda *a,**k:(_ for _ in ()).throw(ConnectionRefusedError()))
     monkeypatch.setattr(console.subprocess,'Popen',spawn)
     console.ensure_server('http://127.0.0.1:8000')
     assert captured['args'][-4:]==['--host','127.0.0.1','--port','8000']
     assert captured['stdin']==console.subprocess.DEVNULL
     assert captured['creationflags']==getattr(console.subprocess,'CREATE_NO_WINDOW',0)
+
+
+@pytest.mark.parametrize('error',[TimeoutError(), URLError(TimeoutError())])
+def test_start_does_not_launch_a_second_server_after_health_timeout(console,monkeypatch,tmp_path,error):
+    monkeypatch.setenv('AICS_DATA_DIR',str(tmp_path))
+
+    def timed_out(url):
+        raise error
+
+    monkeypatch.setattr(console,'get_json',timed_out)
+    monkeypatch.setattr(console.subprocess,'Popen',lambda *a,**k:pytest.fail('The port may already be in use'))
+    with pytest.raises(RuntimeError,match='Studio did not respond on port 8000'):
+        console.ensure_server('http://127.0.0.1:8000')
 
 
 def test_once_mode_prints_recorded_tokens_and_all_queue_entries(console,monkeypatch,capsys):
@@ -176,8 +188,7 @@ def test_once_mode_prints_recorded_tokens_and_all_queue_entries(console,monkeypa
 
 def test_prompt_route_persists_usage_for_local_console(client,monkeypatch):
     from app import main
-    monkeypatch.setattr(main.runtime,'unload',lambda:None)
-    monkeypatch.setattr(main.prompts,'expand',lambda *args:{'provider':'flux3','prompt':'A detailed image description with soft lighting and natural textures.','input_tokens':87,'output_tokens':123})
+    monkeypatch.setattr(main.prompts,'expand',lambda *args, **kwargs:{'provider':'flux3','prompt':'A detailed image description with soft lighting and natural textures.','input_tokens':87,'output_tokens':123})
     response=client.post('/api/v1/prompts/expand',json={'prompt':'Console token test'})
     assert response.status_code==200
     event=next(item for item in main.store.all('analytics_events') if item['metrics'].get('input_tokens')==87)

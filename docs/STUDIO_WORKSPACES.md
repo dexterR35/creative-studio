@@ -2,13 +2,37 @@
 
 Updated 3 November 2026. The studio is general-purpose; its branding, default prompts, and built-in style suggestions are no longer tied to a single industry. Existing user projects, presets, and artwork remain unchanged.
 
+## Shared ComfyUI inference — 29 November 2026
+
+All AI image generation, editing, upscaling, H3/LTX video, background removal and prompt expansion now submit native workflows to the existing ComfyUI engine on **8188**, alongside the camera, motion and scene workspaces. The previous inference subprocesses and their launch paths are removed. Studio retains its UI, assets, projects, history, progress and targeted cancellation; ComfyUI owns GPU inference, memory management and scheduling with other interfaces. The existing vendored BiRefNet model is used by `ComfyUI-Creative-Studio` inside the server, which also registers Studio's model folders without copying weights.
+
+Activated after rendering finished on 29 November 2026. Dependencies are installed, the production build passes, and Studio and the single ComfyUI server are running. Current readiness comes from the server node registry and visible models; historical worker measurements do not validate this runtime.
+
 ## Home and Analytics
+
+**Video Generator** offers FastH3 V2 for video and optional audio from text or a start image. Wan 2.2 5B produces silent video from the same input types and is available under **Models → Installed & downloads**. Motion Studio hosts the driving-video and music-based Wan workflows.
+
+### LTX-2.5 Uncensored Turbo v1.1
+
+Video Generator includes the requested [FP8 variant](https://huggingface.co/frtertaer/LTX-2.5-uncensored-v1.1-FP8). Four exact files are pinned to revision `66cfb26ed3639ccf9fb1360b37a523ed4f9c5c54` with byte sizes and SHA-256 checks: FP8 scaled transformer, INT8 encoder, video VAE and audio VAE (36,468,259,016 bytes total). Downloads reuse the existing model directories and resume partial files. The adapters are merged into the transformer; no additional LoRAs are applied.
+
+The workflow uses native ComfyUI nodes for text or a start image, Euler/simple sampling, 4–16 steps (8 minimum with a start image), guidance 1–4, optional negative prompt, 24/25 fps and optional generated sound. Prompts can use `[VISUAL]`, `[SPEECH]` and `[SOUNDS]`. It samples once at output size, independently of the stock LTX two-stage schedule. End-frame, reference-video and audio-input modes are not exposed for this variant. Dimensions align to the VAE grid; the landscape preset is 1280 × 704.
 
 Studio opens on **Home**. The welcome screen contains search across existing projects, images and tools, shortcuts to the real Studio workspaces, project creation/import, recent creations with a read-only preview, and creative starting points. **Ctrl K** focuses search. A search can also be transferred into the image generator as a prompt; doing so does not submit a generation.
 
 **Analytics** is a separate page linked at the bottom of navigation. It shows creation counts, recorded processing time, success rate, activity by day, model usage, live system GPU information and current workspace totals. Period choices are seven days, thirty days and available job history. Counts come from the current saved history and therefore reflect removed jobs. GPU measurements describe the system GPU shared by all applications. Dates use Europe/Bucharest. Home contains no statistics or GPU widgets.
 
 ## Workspace navigation and controls
+
+**Camera Angles**, **Motion Studio**, and **Scene Studio** open directly from the sidebar. Scene composition is in Scene Studio. **Remove background** in the sidebar opens a source image in Image Editor for BiRefNet subject isolation. The MoGe 2 and Depth Anything 3 configurations are planning entries. Motion includes SCAIL-2 replacement, Wan 2.2 Animate, Wan Animate 2 and Wan-Dancer. The Character swap and Motion transfer entries open these connected tools. **Models → Camera, motion & scene** reads their installed-file status from ComfyUI.
+
+The tool workspaces use the same controls pane and preview area. In Camera Angles, **Move camera** selects the render angle. **Orbit preview**, the axis views, and preview zoom adjust how you inspect the rig. Entering a shot position in X, Y, and Z snaps to the closest of the 96 supported render poses.
+
+These workspaces host the existing extension controllers in same-origin documents with Creative Studio's shared palette, controls and outer navigation. The extension's templates, scripts, Three.js and inference graphs remain a single source under `ComfyUI/custom_nodes/ComfyUI-Camera-Studio`; weights and controllers are not copied. The bridge is `backend/app/workbenches.py`; the React host is `frontend/src/ComfyStudios.tsx`. `AICS_COMFY_PORTABLE_DIR` can select another portable installation. **Start Studio.cmd** starts only Creative Studio and opens its browser. Camera, motion, swapping and scene tools connect to the same existing ComfyUI engine on port 8188; Creative Studio does not start or restart ComfyUI or launch a separate scene service. The separate camera, motion and scene batch files and their PowerShell launcher scripts have been removed.
+
+Opened workspaces stay mounted when navigating, preserving connected chunks and shot lists. The library can supply source images; camera and scene PNG results offer **Save to Library**. Workspace project JSON preserves settings and media references; opening an imported project clears its active render so it cannot submit work automatically. Original Scene Studio project JSON is also accepted. Keep the existing ComfyUI input/output assets with these projects. Videos remain in the motion gallery and ComfyUI output directory. Cancelling through the bridge requires a prompt recorded as submitted by Creative Studio.
+
+The production browser check covers the integrated Scene and Motion workspaces and the new LTX model controls. Standalone page chrome stays hidden but retains controller IDs; stripping those IDs broke initialization and was corrected.
 
 The left navigation switches between a full sidebar and an icon rail, with its preference saved locally. Generation workspaces have independently scrolling controls and results. The tool catalog opens inside the control pane; its six entries navigate to existing image generation, editing, upscaling, video, presets and library features. Video's tool tabs use the same navigation as Image and Upscale.
 
@@ -54,7 +78,7 @@ Drop or browse for PNG/JPEG/WebP/TIFF images, choose from the asset library, or 
 | SeedVR2 3B INT8 | Diffusion restoration of natural details | 40 MP (tiled above 4.2 MP) |
 | SeedVR2 7B INT8 | Larger diffusion restoration model | 40 MP (tiled above 4.2 MP) |
 
-SeedVR runs locally through the existing native image runtime, independently of Ollama. Its controls include a restoration seed and LAB, wavelet, AdaIN, or no color correction. It may change fine textures. Outputs up to 4.2 MP are restored in one pass. Larger outputs are restored in overlapping 1536 px tiles (256 px blended overlap), each colour-matched to the enlarged source, so memory stays bounded and only the run time grows.
+SeedVR runs through the shared ComfyUI queue. Its controls include a restoration seed and LAB, wavelet, AdaIN, or no color correction. It may change fine textures. Outputs up to 4.2 MP are restored in one pass. Larger outputs are restored in overlapping 1536 px tiles (256 px blended overlap), each colour-matched to the enlarged source, so memory stays bounded and only the run time grows.
 
 Enhancement uses the selected model rather than a UI-only resize. Spandrel models run on overlapping tiles with smaller-tile retries after GPU-memory errors. SeedVR uses its native one-step restoration workflow and tiled VAE processing. Alpha is resized separately and reattached to the output. At 2×, x4 Spandrel models produce each tile at their native scale and reduce it to the requested scale before tile assembly.
 
@@ -107,61 +131,10 @@ Screenshots: [cube animation](screenshots/generation-cubes.png), [image grid](sc
 
 The Image Generator's **Expand** button writes a detailed, editable caption with **Undo**. For FLUX 3, **Auto-expand short prompts** is on by default and expands prompts under 60 words before generation. Only the official FLUX 3 prompt upsampler is supported; Studio never connects to Ollama. Expansion preserves the requested canvas ratio through a `TARGET CANVAS: W:H` line.
 
-The dedicated official provider uses [BFL's FLUX 3 Image Klein Prompt Upsampler](https://huggingface.co/black-forest-labs/flux-3-image-klein-pup), a Qwen3.5-9B finetune, in an isolated worker launched with the existing ComfyUI Python. Its `t2i` instructions come from the model's own pinned `system_prompts.json`. The catalog entry is **Official FLUX 3 Prompt Upsampler · 9B**. The public BF16 checkpoint is 18,819,722,392 bytes and is downloaded with a pinned revision and SHA-256 verification; it contains the same checkpoint bytes as the official BF16 ComfyUI variant. The catalog also installs eight pinned Hugging Face configuration, tokenizer and processor files. The compact official W4A8 and INT8 variants are in BFL's gated ComfyUI repository, which returned HTTP 401 without Hugging Face authentication during this setup; the public BF16 source avoids that access requirement.
-
-`AICS_FLUX_PUP_ENGINE=auto` uses pre-existing W4A8 or INT8 weights through ComfyUI when available. With the public BF16 checkpoint, complete Hugging Face metadata and the isolated add-ons installed, it prefers **Transformers NF4**: weights are quantized to four bits while loading, with BF16 computation. `transformers` requires that engine; `comfy` selects the ComfyUI loader and its CPU-offload path for BF16. The source checkpoint is downloaded once; temporary hardlinks stage it for Transformers without duplicating the 18.8 GB file.
-
-Both engines completed the same real square-canvas lighthouse prompt test:
-
-| Engine | End-to-end time | Caption | Peak allocated VRAM |
-|---|---|---|---|
-| Transformers NF4 | **67.7 s** | 219 words / 1,311 characters | **7,819 MiB** |
-| ComfyUI BF16 / CPU offload | 337.8 s | 247 words / 1,540 characters | 12,436 MiB |
-
-Times include process startup and model loading, one sample per engine; they are not performance guarantees. NF4 was approximately five times faster in this test and is the default for the installed public checkpoint. The process exited and GPU memory returned to its desktop baseline after each test. Transformers currently uses reference PyTorch implementations for causal convolution and gated linear attention because their optional optimized kernels are not installed. Ollama's earlier 7–8 s measurement uses a different general chat model, so it does not establish equal caption quality.
-
-After Studio was restarted, the live expansion API also completed successfully with the official NF4 engine in **61.7 s**, returning the same 219-word caption and recording model validation. The interface displays **Official FLUX 3 · 4-bit NF4**. The existing public tunnel remains available.
-
-The optional worker add-ons are **bitsandbytes 0.50.2** and **Accelerate 1.15.0**, installed only under `AIStudioData/runtimes/flux-pup-python`. Their official wheel hashes are pinned in `backend/requirements-prompt.txt`. The worker puts this directory first on its package search path and obtains Torch/Transformers from ComfyUI. CPU-only import checks confirmed both packages, Transformers' Accelerate availability check and all required dependency versions. To reproduce the add-on setup from the project root:
-
-```powershell
-& 'D:\ComfyUI\venv\Scripts\python.exe' -m pip install --no-deps --only-binary=:all: --target AIStudioData/runtimes/flux-pup-python -r backend/requirements-prompt.txt
-```
-
-If the official model files or runtime are missing, expansion is unavailable with a setup message. Turn off Auto-expand to generate with your original prompt, or complete the official model setup. Studio never substitutes an Ollama model, including after an inference error. The obsolete `AICS_PROMPT_PROVIDER`, `AICS_PROMPT_MODEL` and `AICS_OLLAMA_URL` settings have no effect. The API accepts only `flux3` as an expected provider. The interface checks the backend's `official_only` status marker and requests a Studio restart while an older service is still running.
-
-## Prompt runtime compatibility review
-
-Reviewed 3 November 2026 for native Windows, Python 3.12 and this RTX 5060 Ti 16 GB (compute capability 12.0, driver 617.42). Both existing PyTorch builds include `sm_120` and detect CUDA: myGpt uses **Torch 2.8.0+cu128 / Transformers 4.56.2**; ComfyUI uses **Torch 2.14.1+cu130 / Transformers 5.21.1**. The ComfyUI environment contains Qwen3.5 support; the older myGpt Transformers installation does not. The Transformers NF4 worker and isolated add-ons passed real GPU validation above. llama.cpp, ExLlamaV3, SGLang and TensorRT-LLM remain research-only alternatives without local installation or benchmarks. No WSL distributions were registered at inspection time.
-
-| Runtime | Windows and Blackwell assessment | Integration status and remaining work |
-|---|---|---|
-| llama.cpp | Native Windows and CUDA supported. Current CUDA build configuration includes `sm120a` with CUDA 12.8 or later. | Convert the PUP finetune to GGUF and preserve its tokenizer, chat template and stopping rules. The supported Qwen3.5 architecture does not make a stock Qwen3.5 checkpoint equivalent to BFL's finetune. A separate executable avoids changing Studio's Python packages. [Build guide](https://github.com/ggml-org/llama.cpp/blob/master/docs/build.md), [CUDA targets](https://github.com/ggml-org/llama.cpp/blob/master/ggml/src/ggml-cuda/CMakeLists.txt), [project/model support](https://github.com/ggml-org/llama.cpp). |
-| ExLlamaV3 | Native Windows and Qwen3.5 supported. Release 1.6.6 includes a Python 3.12 / Torch 2.8.0 / CUDA 12.8 Windows wheel matching myGpt's existing ABI; a Torch upgrade is not inherently required. | Use an isolated environment for additional dependencies, including `triton-windows`; obtain or create PUP EXL3 weights and validate generation. A matching wheel is evidence of platform compatibility, not a measured PUP result. [Supported models and installation](https://github.com/turboderp-org/exllamav3), [release assets](https://github.com/turboderp-org/exllamav3/releases/tag/v1.6.6), [Windows dependencies](https://github.com/turboderp-org/exllamav3/blob/master/pyproject.toml). |
-| Hugging Face Transformers | Implemented with ComfyUI's Transformers 5.21.1 / Torch 2.14.1+cu130 and project-owned bitsandbytes 0.50.2 / Accelerate 1.15.0. Official bitsandbytes builds include Windows CUDA 13.x / `sm120`. | **Tested:** NF4 loading with BF16 computation completed in 67.7 s with 7,819 MiB peak allocated VRAM. It fits entirely on the GPU; CPU/disk model placement is rejected. [Qwen3.5 support](https://huggingface.co/docs/transformers/main/en/model_doc/qwen3_5), [bitsandbytes 0.50.2 platform support](https://github.com/bitsandbytes-foundation/bitsandbytes/blob/0.50.2/docs/source/installation.mdx), [official Accelerate release](https://pypi.org/project/accelerate/1.15.0/). |
-| SGLang | Official installation targets Linux; a separate Linux/WSL2 environment is the practical Windows route. Current instructions require Python 3.11 or later and CUDA 13. | Qwen3.5-9B is documented, but PUP, its quantization format and the consumer `sm120` kernel path need validation. B200/SM100 recipes do not establish RTX 5060 Ti compatibility. Adds a separate serving environment. [Installation](https://docs.sglang.io/docs/get-started/install), [Qwen3.5 cookbook](https://github.com/sgl-project/sglang/blob/main/docs/cookbook/autoregressive/Qwen/Qwen3.5.mdx). |
-| TensorRT-LLM | The current support matrix requires Linux; Linux/WSL2 is the route to evaluate, rather than a drop-in native Windows package. Upstream lists Qwen3.5. | Verify the exact release, PUP architecture, quantization and `sm120` kernel combination before choosing it. General Blackwell support does not establish this model on this consumer GPU. Requires a separate deployment; no local speed or compatibility result has been measured. [OS/hardware matrix](https://nvidia.github.io/TensorRT-LLM/reference/support-matrix.html), [upstream model matrix](https://github.com/NVIDIA/TensorRT-LLM/blob/main/docs/source/models/supported-models.md). |
-
-The installed default for the public BF16 checkpoint is **Transformers NF4**, the faster of the two tested engines above. The native ComfyUI worker remains available for existing W4A8/INT8 checkpoints and BF16 offload. llama.cpp and ExLlamaV3 remain plausible later comparison targets; neither has been benchmarked here with the PUP finetune. SGLang and TensorRT-LLM would add a separate Linux/WSL deployment.
+The dedicated provider uses BFL's FLUX 3 Image Klein Prompt Upsampler through the existing ComfyUI server's `CLIPLoader`, `TextGenerateV2` and `SaveText` nodes. It reads the pinned `t2i` instructions from `system_prompts.json`, prefers an available W4A8 or INT8 checkpoint, and otherwise uses BF16 with ComfyUI memory management. Studio does not launch a Transformers, bitsandbytes or other model subprocess. Missing model files or nodes make expansion unavailable; there is no alternate-provider fallback.
 
 ## Local dependencies
 
-Prompt expansion and the GPU job worker share exclusive access to the GPU. Expansion waits for active inference to finish, unloads any resident SDXL pipeline, and releases its model after the caption is written; another studio GPU job waits until expansion finishes. Downloads can continue independently.
+Studio's backend uses HTTP/WebSocket clients and CPU image/file processing. ComfyUI owns Torch, CUDA, model loading and inference. Its `ComfyUI-Creative-Studio` extension needs the existing vendored BiRefNet architecture and the dependency listed in that extension's `requirements.txt`. BiRefNet HR/Matting weights stay in `AIStudioData/models/birefnet`; shared generation and upscaler weights remain in the existing model folders.
 
-Background removal (BiRefNet HR and Matting) runs in this checkout's own `.venv` (`timm`, `kornia`, `einops` added) with weights in `AIStudioData/models/birefnet`. UltraSharp V2 and Nomos8k weights live in `AIStudioData/models/native/upscale_models`. Nothing is read from `D:\Studio` any more. Native generation, upscaling and the official prompt upsampler use the runtime in `D:\ComfyUI`. Official upsampler files are owned by myGpt under `AIStudioData/models/native`. Studio has no Ollama integration. Ollama and its shared `qwen3:8b`, `gemma3:12b` and `nomic-embed-text` models belong to the separate AgeOfAI setup and must be retained for that project.
-
-The dependency audit on 3 November 2026 found no active myGpt references, package links or model junctions into `D:\Studio` or the lluna projects. The BiRefNet and upscaler copies are ordinary local files, rather than links back to the previous installation.
-
-## Z-Image Turbo
-
-Alibaba Tongyi's 6B photoreal model, reusing `z_image_turbo_bf16`, `qwen_3_4b` (text encoder) and `ae.safetensors` (VAE) from `D:\ComfyUI\models`. Official template settings: AuraFlow shift 3, `res_multistep` / simple, 8 steps, guidance 1. Measured 1024×1024: 96 s cold start (20 s sampling), 49 s warm, **12,368 MiB** peak allocated VRAM. Renders short text in images reliably.
-
-## LTX-2.5 video
-
-Lightricks' 22B text-to-video model with sound, following the official two-pass template: 8 steps at half resolution, 2× latent upscale, 3 refining steps, tiled decode, 24 fps (8k + 1 frames). Reuses the local INT8 transformer, Gemma 4 12B encoder and latent upscaler. The video and audio VAEs must be added from the gated `Lightricks/LTX-2.5` repository into `AIStudioData/models/native/vae`. Sizes are multiples of 64 up to 1280 × 704. Prompt-only for now; H3 remains the first-frame option. Prompt enhancement (Gemma 4 E2B) is not used. Not yet measured on this computer.
-
-## FLUX 3 Image Klein
-
-Two image models use the existing local files in `D:\ComfyUI\models` without copying them: `flux3_image_klein_sd_int8_convrot` (fast, step-distilled; same size as BFL's `flux3-image-klein-int8-convrot`) and `flux3-image-klein-base-int8-convrot`, with the `qwen3vl_4b_fp8_scaled` text encoder and `flux2-vae`. Settings follow the official ComfyUI templates: euler / simple, 16 steps with fixed guidance for the fast model; 50 steps, guidance 3.5 and negative prompts for Base. The dedicated 9B prompt upsampler has a separate integration and public download source, described above. The image checkpoint repository remains gated, so the studio cannot download missing image-model files from it without access. Licence: FLUX Kommunity License (free commercial use below USD 5M annual revenue).
-
-Native references: [FLUX.2 Klein workflow](https://github.com/Comfy-Org/workflow_templates/blob/main/templates/image_flux2_klein_text_to_image.json), [SeedVR2 image workflow](https://github.com/Comfy-Org/workflow_templates/blob/main/templates/utility_seedvr2_3b_int8_upscale_image.json).
+The former native and Transformers workers, GPU dependency bundle and prompt-worker add-on requirements have been removed. Previously downloaded weights and optional packages are left on disk. The previous prompt benchmarks do not validate this migration. Ollama and any unrelated applications remain outside this Studio runtime.

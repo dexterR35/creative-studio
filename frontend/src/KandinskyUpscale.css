@@ -1,0 +1,21 @@
+.kandinsky-controls { border: 0; padding: 0; margin: 14px 0 0; min-width: 0 }
+.kandinsky-controls output { float: right; color: var(--color-accent-text) }
+.kandinsky-controls input[type="range"] { width: 100%; accent-color: var(--color-accent) }
+.kandinsky-presets, .kandinsky-mask-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px }
+.kandinsky-presets button, .kandinsky-mask-tools button { font-size: 11px; padding: 6px 9px }
+.kandinsky-controls button[aria-pressed="true"], .kandinsky-mask-tools button[aria-pressed="true"] { background: var(--color-accent-surface-strong); border-color: var(--color-accent-border); color: var(--color-accent-tint) }
+.kandinsky-advanced { margin-top: 12px; padding: 8px 0; border-top: 1px solid var(--color-divider) }
+.kandinsky-advanced summary { cursor: pointer; font-size: 11px }
+.kandinsky-mask { background: var(--color-canvas); border: 1px solid var(--color-border); border-radius: 10px; overflow: hidden }
+.kandinsky-mask[hidden] { display: none }
+.kandinsky-mask-plane { position: relative; width: 100%; margin: 0 auto }
+.kandinsky-mask-plane img { display: block; width: 100%; user-select: none }
+.kandinsky-mask-plane canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .48; touch-action: none; cursor: crosshair }
+.kandinsky-mask-tools { padding: 8px 10px; border-top: 1px solid var(--color-divider) }
+.kandinsky-mask-tools label { display: inline-flex; align-items: center; gap: 5px; font-size: 11px }
+.kandinsky-mask-tools label input { width: 80px }
+.kandinsky-progress { position: relative; isolation: isolate }
+.kandinsky-progress > img { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: contain }
+.kandinsky-progress .generation-motion { background: rgb(16 14 17 / .62) }
+.generation-controls .kandinsky-controls label.check { display: flex; align-items: center; gap: 7px; margin-block: 10px; font-size: 11px }
+.generation-controls .kandinsky-controls .check input[type="checkbox"] { width: auto; padding: 0; margin: 0; accent-color: var(--color-accent) }

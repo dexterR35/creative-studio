@@ -3,6 +3,8 @@ import { ArrowUpRight, Bookmark, Check, Cpu, Search } from 'lucide-react';
 import { Model } from './api';
 import { fitLabel, PlannedModel, plannedModels } from './studio-catalog';
 import './StudioWorkspace.css';
+import { studioFeatures } from './studio-features';
+import { useStudioCatalog } from './StudioCatalogContext';
 
 export function useInstallPlan(){
   const [ids,setIds]=useState<string[]>(()=>{try{const saved=JSON.parse(localStorage.getItem('creative-studio.install-plan')||'[]');return Array.isArray(saved)?saved.map((id:unknown)=>id==='depth-anything3'?'da3-small':id).filter((id:unknown):id is string=>typeof id==='string'&&plannedModels.some(model=>model.id===id)):[];}catch{return [];}});
@@ -10,6 +12,9 @@ export function useInstallPlan(){
   return {ids,toggle:(id:string)=>setIds(current=>current.includes(id)?current.filter(item=>item!==id):[...current,id]),add:(id:string)=>setIds(current=>current.includes(id)?current:[...current,id])};
 }
 export function PlannedModelCard({model,models,saved,onToggle,vram=16}:{model:PlannedModel;models:Model[];saved:boolean;onToggle:()=>void;vram?:number}){
+ const catalog=useStudioCatalog();
+ const connected=studioFeatures.find(feature=>feature.model===model.id&&feature.mode==='workbench');
+ if(connected)return <article className="planned-model-card"><div className="planned-card-top"><span className="planned-state">Connected workspace</span></div><h3>{model.name}</h3><p>{connected.description}</p><div className="planned-model-notes"><strong>Camera, motion & scene models</strong><span>Open Models to check the installed files for this workflow.</span></div><div className="planned-card-actions"><button type="button" disabled={!catalog} onClick={()=>catalog?.openTool(connected)}>Open {connected.name} <ArrowUpRight size={13}/></button></div><small>Uses the existing ComfyUI workflow</small></article>;
  const backend=model.backendId?models.find(item=>item.id===model.backendId):undefined;const installed=!!backend?.installed;
  return <article className="planned-model-card"><div className="planned-card-top"><span className={'hardware-chip '+(model.memory!==null&&model.memory<=vram?'fits':'')}><Cpu size={12}/>{fitLabel(model,vram)}</span><span className="planned-state">{installed?'Weights installed':backend?'Not installed':'Setup needs checking'}</span></div><h3>{model.name}</h3>{model.parameters&&<div className="model-variant-meta"><span>{model.parameters} parameters</span><span className={model.license?.includes('NC')?'license-tag noncommercial':'license-tag'}>{model.license}</span></div>}{model.license?.includes('NC')&&<small className="noncommercial-note">Non-commercial model license</small>}<p>{model.description}</p><div className="planned-model-notes"><strong>{model.memory!==null?`${model.memory} GB · upstream memory reference`:'Memory not profiled here'}</strong><span>{model.hardware}</span></div><div className="planned-card-actions"><button type="button" className={saved?'saved':''} onClick={onToggle}>{saved?<Check size={14}/>:<Bookmark size={14}/>} {saved?'In install plan':'Save for later'}</button><a href={model.source} target="_blank" rel="noreferrer">Source <ArrowUpRight size={13}/></a></div><small>Future workflow · Adapter setup pending</small></article>;
 }
